@@ -97,6 +97,13 @@
   - 인자 `keepsyms=1 cpus=1 phys_timer=1 mtk_uart=0 wdt=-1 rd=md0 emmc_root=1`(+`-v`). 터치·키 드라이버가 아직 없어 잠금 해제는 못 함.
   - 볼 것: `emmc: ... MB of APFS containers at the start of USERDATA`, 루트 마운트, `stage0`, launchd, backboardd/SpringBoard, 화면.
 
+- **boot3v 결과(사진, 2026-11-29): APFS 루트 마운트, stage0·init·libignition 통과(`ignition sequence complete`), `launchd.system` 실행.**
+  그다음 dyld가 공유 캐시를 못 붙임: `shared_region: … check_np(…) vm_shared_region_start_address() failed`(첫 프로세스에선 정상인 줄) 뒤
+  `Library not loaded: /usr/lib/libSystem.B.dylib … (no such file, no dyld cache)` → pid 1 종료 → panic `initproc failed to start`.
+  캐시는 이미지의 `/System/Cryptexes/OS/System/Library/Caches/com.apple.dyld/`에 있음(mtk-helio와 같은 구성, zlib 압축, 64 KB 조각 pagein).
+  실패 이유를 말하는 줄(`shared_region: … map(…)`)은 화면 위로 밀려 사진에 없음 → 영상 필요. 후보: eMMC 읽기 오류/데이터, 1 GiB RAM, 캐시 서명 검사.
+  - 다음 개선: 커널 로그를 DRAM 영역([sboot] log_kernel)에 남기고 로더가 볼륨 아래 키로 보여 주기(옛 트리의 PREV BOOT LOG).
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
