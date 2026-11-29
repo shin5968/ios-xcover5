@@ -214,6 +214,7 @@ hakios_input_init(void)
 		printf("hakios-touch: cannot create the device\n");
 	}
 	exit_call = thread_call_allocate(exit_hold_elapsed, NULL);
+	hakios_ramlog_init();
 	hakios_board_init();
 	hakios_virtio_input_init();
 	mtk_tcm_init();

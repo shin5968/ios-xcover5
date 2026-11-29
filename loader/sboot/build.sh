@@ -15,8 +15,11 @@ get() { python3 "$ROOT/tools/boards.py" get "$BOARD" "$1"; }
 {
 	echo "/* Made by loader/sboot/build.sh from devices/$BOARD/board.toml: not kept, not edited. */"
 	echo "#define SBOOT_BOARD_NAME     \"$BOARD\""
-	for key in xnu_base xnu_size log_loader log_size initrd_low initrd_high; do
+	for key in xnu_base xnu_size log_loader log_kernel log_size initrd_low initrd_high; do
 		echo "#define SBOOT_$(echo $key | tr a-z A-Z)  $(get sboot.$key)ULL"
+	done
+	for key in key_voldown key_voldown_bit key_volup key_volup_bit; do
+		v=$(get sboot.$key 2>/dev/null) && echo "#define SBOOT_$(echo $key | tr a-z A-Z)  ${v}u"
 	done
 	echo "#define SBOOT_FB_BASE        $(get display.fb_base)ULL"
 	echo "#define SBOOT_FB_PITCH       $(get display.fb_pitch)u"

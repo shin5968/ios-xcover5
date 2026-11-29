@@ -55,6 +55,10 @@ features = []
 # wifi_shmem_size = 0xc00000
 # smp_trampoline = 0xb0100000       # a page of low DRAM the other cores start through, for an EL3 that keeps 32
 #                                   # bits of CPU_ON's entry (the kernel above 4 GB)
+# key_voldown = 0x11850024          # the volume keys' GPIO data registers and bits (a pressed key reads 0): held
+# key_voldown_bit = 0               # while the loader starts, volume down shows the previous boot's kernel log
+# key_volup = 0x11850004            # ([sboot] log_kernel); volume up and down page through it
+# key_volup_bit = 7
 # panic_log = 0xb0200000            # the kernel's panic log (the tree's "pram"), outside its RAM, kept over a reboot
 # panic_log_size = 0x80000
 

@@ -325,8 +325,143 @@ static uint64_t pa_of(uint64_t va)
 	return SBOOT_XNU_BASE + (va - KERNEL_VIRT_BASE);
 }
 
+#if defined(SBOOT_KEY_VOLDOWN) && defined(SBOOT_KEY_VOLUP)
+/*
+ * The previous boot's kernel log ([sboot] log_kernel, written by bsd/dev/hakios_ramlog.c), when volume down
+ * is held as the loader starts: one 8x16 character a cell, the newest page first; volume up shows an older
+ * page, volume down a newer one. It stays until the phone is restarted (power + volume down for 7 s).
+ */
+#define VIEW_COLS           (SBOOT_FB_WIDTH / 8)
+#define VIEW_ROWS           (SBOOT_FB_HEIGHT / 16 - 1)
+
+static int key_down(uint64_t reg, unsigned bit)
+{
+	return !(rd32(reg) & (1u << bit));
+}
+
+static void wait_ms(uint64_t ms)
+{
+	uint64_t f, t0, t;
+
+	__asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
+	if (f == 0) {
+		f = 26000000;                   /* (the Exynos 850's timer, should the register be 0) */
+	}
+	__asm__ volatile("mrs %0, cntpct_el0" : "=r"(t0));
+	do {
+		__asm__ volatile("mrs %0, cntpct_el0" : "=r"(t));
+	} while (t - t0 < f / 1000 * ms);
+}
+
+static void cell(uint32_t col, uint32_t row, char c, uint32_t color)
+{
+	const unsigned char *g;
+
+	if ((unsigned char)c < 0x20 || (unsigned char)c > 0x7e) {
+		c = ' ';
+	}
+	g = font8x16[(unsigned char)c - 0x20];
+	for (uint32_t y = 0; y < 16; y++) {
+		for (uint32_t x = 0; x < 8; x++) {
+			px(col * 8 + x, row * 16 + y, (g[y] & (0x80 >> x)) ? color : 0xff000000u);
+		}
+	}
+}
+
+/* Rows of the text as the panel shows them (a line longer than the panel goes on in the next row);
+ * draw those from `first` on, at screen row 1 and down, when draw is set. Returns how many rows there are. */
+static uint32_t view_rows(uint64_t text, uint32_t n, uint32_t first, int draw)
+{
+	uint32_t row = 0, col = 0;
+
+	for (uint32_t i = 0; i < n; i++) {
+		char c = *(volatile char *)(text + i);
+
+		if (c == '\n' || col == VIEW_COLS) {
+			if (draw && row >= first && row - first < VIEW_ROWS) {
+				for (; col < VIEW_COLS; col++) {
+					cell(col, row - first + 1, ' ', 0);
+				}
+			}
+			row++;
+			col = 0;
+			if (c == '\n') {
+				continue;
+			}
+		}
+		if (draw && row >= first && row - first < VIEW_ROWS) {
+			cell(col, row - first + 1, c, 0xffffffffu);
+		}
+		col++;
+	}
+	return row + 1;
+}
+
+static void __attribute__((noreturn)) show_previous_log(void)
+{
+	volatile struct log_zone *z = (volatile struct log_zone *)SBOOT_LOG_KERNEL;
+	uint32_t n = z->size, rows, page = 0, pages;
+	uint64_t text = SBOOT_LOG_KERNEL + 12;
+	int held = 1;
+
+	fill(0, 0, SBOOT_FB_WIDTH, SBOOT_FB_HEIGHT, 0xff000000u);
+	if (z->sig != LOG_SIG || n == 0 || n > SBOOT_LOG_SIZE - 12) {
+		cy = 16;
+		fg = 0xffff4040u;
+		out("no kernel log from the previous boot\n");
+		for (;;) {
+			__asm__ volatile("wfe");
+		}
+	}
+	rows = view_rows(text, n, 0, 0);
+	pages = (rows + VIEW_ROWS - 1) / VIEW_ROWS;
+	for (;;) {
+		uint32_t last = rows > VIEW_ROWS * (page + 1) ? rows - VIEW_ROWS * (page + 1) : 0;
+		const char *head = "PREVIOUS KERNEL LOG  vol up: older  vol down: newer  page ";
+		uint32_t col = 0;
+
+		for (; head[col]; col++) {
+			cell(col, 0, head[col], 0xffffff00u);
+		}
+		cell(col++, 0, (char)('0' + (page + 1) / 100 % 10), 0xffffff00u);
+		cell(col++, 0, (char)('0' + (page + 1) / 10 % 10), 0xffffff00u);
+		cell(col++, 0, (char)('0' + (page + 1) % 10), 0xffffff00u);
+		cell(col++, 0, '/', 0xffffff00u);
+		cell(col++, 0, (char)('0' + pages / 100 % 10), 0xffffff00u);
+		cell(col++, 0, (char)('0' + pages / 10 % 10), 0xffffff00u);
+		cell(col++, 0, (char)('0' + pages % 10), 0xffffff00u);
+		fill(0, 16, SBOOT_FB_WIDTH, SBOOT_FB_HEIGHT - 16, 0xff000000u);
+		(void)view_rows(text, n, last, 1);
+		/* the key that brought us here, let go first; then one page a press */
+		for (;;) {
+			int up = key_down(SBOOT_KEY_VOLUP, SBOOT_KEY_VOLUP_BIT), down = key_down(SBOOT_KEY_VOLDOWN, SBOOT_KEY_VOLDOWN_BIT);
+
+			if (!up && !down) {
+				held = 0;
+			} else if (!held) {
+				held = 1;
+				if (up && page + 1 < pages) {
+					page++;
+					break;
+				}
+				if (down && page > 0) {
+					page--;
+					break;
+				}
+			}
+			wait_ms(30);
+		}
+	}
+}
+#endif
+
 uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 {
+#if defined(SBOOT_KEY_VOLDOWN) && defined(SBOOT_KEY_VOLUP)
+	if (key_down(SBOOT_KEY_VOLDOWN, SBOOT_KEY_VOLDOWN_BIT)) {
+		show_previous_log();
+	}
+#endif
 	volatile struct log_zone *z = (volatile struct log_zone *)SBOOT_LOG_LOADER;
 	uint64_t rd_start, rd_end, length, vm_hi = 0, entry_va = 0, dt_pa, ba_pa;
 	struct entry kernel, adt, cmdline, ramdisk;

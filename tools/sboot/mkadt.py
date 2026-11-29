@@ -159,6 +159,8 @@ def build(board_name, cpus=None, seed=None, ramdisk1=False):
     w.u32('display-scale', 2)
     w.u32('display-rotation', 0)
     w.s('psci-method', platform['psci'])
+    # the kernel's log, kept over a reboot for the loader to show (bsd/dev/hakios_ramlog.c)
+    w.u64('hakios-ramlog', sboot['log_kernel'], sboot['log_size'])
     if 'smp_trampoline' in sboot:
         w.u64('psci-entry-trampoline', sboot['smp_trampoline'])
     w.u64('unique-chip-id', 0x000052445730001)
