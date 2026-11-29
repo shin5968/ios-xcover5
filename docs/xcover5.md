@@ -109,6 +109,9 @@
   16 KB 페이지, 아니면 하드웨어 4 KB 페이지. 정확히 1 GiB를 줘서 4 KB가 됐고 캐시의 16 KB 서명이 거부됨(Infinix는 약 4 GB라 문제 없었음).
   조치: `[sboot] xnu_size = 0x5d800000`(MFC 위 상위 뱅크 끝까지, 1.46 GiB). USERDATA는 그대로, BOOT만 다시.
 
+  - 이미지(커널 CI 46255906739): `build/images/xc5-helio-boot4v.tar`(SHA256 `09c295f7...9eee836`), `xc5-helio-boot4.tar`(`5decb2de...4892943`).
+    BOOT만 바꾸면 됨(USERDATA는 userdata1 그대로). 볼 것: init의 `run a program through dyld and the shared cache`가 ok, launchd 계속.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
