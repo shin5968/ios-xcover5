@@ -294,6 +294,32 @@ _Static_assert(__builtin_offsetof(struct boot_args, deviceTreeP) == 96, "boot_ar
 _Static_assert(__builtin_offsetof(struct boot_args, commandLine) == 108, "boot_args");
 _Static_assert(__builtin_offsetof(struct boot_args, bootFlags) == 720, "boot_args");
 
+/* A property NAME of 16 bytes in the device tree at dt (Apple's format: name[32], u32 length, value): two
+ * values written into it. The first one of that name; 0 when there is none. */
+static int adt_set_reg(uint64_t dt, uint64_t size, const char *name, uint64_t a, uint64_t b)
+{
+	uint32_t n = 0;
+
+	while (name[n]) {
+		n++;
+	}
+	for (uint64_t p = dt; p + 36 + 16 <= dt + size; p += 4) {
+		const volatile char *s = (const volatile char *)p;
+		uint32_t i;
+
+		for (i = 0; i < n && s[i] == name[i]; i++) {
+		}
+		if (i == n && s[n] == 0 && rd32(p + 32) == 16) {
+			*(volatile uint32_t *)(p + 36) = (uint32_t)a;
+			*(volatile uint32_t *)(p + 40) = (uint32_t)(a >> 32);
+			*(volatile uint32_t *)(p + 44) = (uint32_t)b;
+			*(volatile uint32_t *)(p + 48) = (uint32_t)(b >> 32);
+			return 1;
+		}
+	}
+	return 0;
+}
+
 static uint64_t pa_of(uint64_t va)
 {
 	return SBOOT_XNU_BASE + (va - KERNEL_VIRT_BASE);
@@ -303,7 +329,8 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 {
 	volatile struct log_zone *z = (volatile struct log_zone *)SBOOT_LOG_LOADER;
 	uint64_t rd_start, rd_end, length, vm_hi = 0, entry_va = 0, dt_pa, ba_pa;
-	struct entry kernel, adt, cmdline;
+	struct entry kernel, adt, cmdline, ramdisk;
+	uint64_t rd_pa = 0, rd_size = 0;
 	int verbose = 0;
 
 	z->sig = LOG_SIG;
@@ -377,12 +404,32 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 		return fail("no entry point in the kernel");
 	}
 
+	/*
+	 * The small root image (userland/root.apfs), if the payload has one: right after the kernel, and
+	 * the device tree's /chosen/memory-map "RAMDisk1" (which mkadt.py --ramdisk1 leaves as 0, 0) says
+	 * where -- /dev/md1, as mtkloader.c has it with the root on the flash.
+	 */
 	dt_pa = (pa_of(vm_hi) + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
+	if (payload_find(rd_start, length, "ramdisk", &ramdisk)) {
+		rd_pa = dt_pa;
+		rd_size = (ramdisk.size + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
+		if (rd_pa + rd_size > SBOOT_XNU_BASE + SBOOT_XNU_SIZE) {
+			return fail("no room for the ramdisk");
+		}
+		copy(rd_pa, ramdisk.data, ramdisk.size);
+		dt_pa = rd_pa + rd_size;
+		kv("ramdisk1", rd_pa);
+		kv("size", ramdisk.size);
+		out("\n");
+	}
 	ba_pa = (dt_pa + adt.size + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
 	if (ba_pa + PAGE_SIZE > SBOOT_XNU_BASE + SBOOT_XNU_SIZE) {
 		return fail("no room for the device tree");
 	}
 	copy(dt_pa, adt.data, adt.size);
+	if (rd_size != 0 && !adt_set_reg(dt_pa, adt.size, "RAMDisk1", rd_pa, rd_size)) {
+		return fail("the device tree has no RAMDisk1 to say where the ramdisk is (mkadt.py --ramdisk1)");
+	}
 
 	volatile struct boot_args *ba = (volatile struct boot_args *)ba_pa;
 	ba->revision = 2;

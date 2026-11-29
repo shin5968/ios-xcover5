@@ -15,6 +15,7 @@ on:
       - "loader/sboot/**"
       - "loader/mkpayload.py"
       - "tools/sboot/**"
+      - "userland/**"
       - ".github/workflows/kernel.yml"
 
 concurrency:
@@ -69,6 +70,21 @@ jobs:
           [ -d "$out.dSYM" ] || true
           shasum -a 256 out/* | tee out/SHA256
 
+      - name: Our programs for the system image (userland/obj, no file of Apple's in them)
+        run: |
+          # build.sh compiles them when it sees a system tree; the empty one here has none of Apple's files,
+          # so the images after the compiling fail and only the programs are kept (prebuilt/userland)
+          mkdir -p system/rootfs/usr/lib
+          (cd userland && ./build.sh) > userland.log 2>&1 || true
+          grep -nE "error:|build.sh:" userland.log | head -40 || true
+          mkdir -p out/prebuilt-userland
+          for f in userland/obj/*; do
+            [ -f "$f" ] || continue
+            case "$f" in *.o|*.new|*.h) ;; *) cp "$f" out/prebuilt-userland/ ;; esac
+          done
+          ls out/prebuilt-userland
+          [ -f out/prebuilt-userland/stage0 ] && [ -f out/prebuilt-userland/init ]
+
       - name: The S-Boot loader, the device tree and the payload (devices/xcover5)
         run: |
           tools/get-zig.sh
@@ -85,4 +101,5 @@ jobs:
           path: |
             out/
             build.log
+            userland.log
           if-no-files-found: warn

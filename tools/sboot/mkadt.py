@@ -123,7 +123,7 @@ def nvram_image():
     return bytes(image)
 
 
-def build(board_name, cpus=None, seed=None):
+def build(board_name, cpus=None, seed=None, ramdisk1=False):
     socs, all_boards = boards.load()
     if board_name not in all_boards:
         raise SystemExit(f'mkadt.py: no board {board_name!r} (devices/*/board.toml)')
@@ -177,7 +177,10 @@ def build(board_name, cpus=None, seed=None):
     w.u32('nvram-bank-count', 1)
     w.u32('nvram-current-bank', 0)
     w.prop('nvram-proxy-data', nvram_image())
-    w.begin('memory-map')                       # (a RAM disk would be "RAMDisk" here: the root is on the flash)
+    w.begin('memory-map')
+    if ramdisk1:
+        # the small root image (/dev/md1, mounted on /hakios): the loader writes where it put it
+        w.u64('RAMDisk1', 0, 0)
     w.end()
     w.end()
 
@@ -250,8 +253,9 @@ def main():
     ap.add_argument('out', type=Path)
     ap.add_argument('--cpus', type=int, help='how many cores the tree offers (default: [boot] cpus, else all)')
     ap.add_argument('--seed', help='the random seed, 64 bytes in hex (default: random)')
+    ap.add_argument('--ramdisk1', action='store_true', help='a /chosen/memory-map "RAMDisk1" for the loader to fill in')
     a = ap.parse_args()
-    blob = build(a.board, a.cpus, bytes.fromhex(a.seed) if a.seed else None)
+    blob = build(a.board, a.cpus, bytes.fromhex(a.seed) if a.seed else None, a.ramdisk1)
     a.out.write_bytes(blob)
     print(f'{a.out}: {len(blob)} bytes')
 
