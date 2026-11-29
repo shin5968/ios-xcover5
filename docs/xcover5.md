@@ -59,6 +59,6 @@
 
 ## 다음 행동
 
-- 저장소: 옛 트리와 같은 공개 저장소 `shin5968/ios-xcover5`의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
+- 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
 - 1단계: macOS CI 워크플로(`kernel/assemble.sh`, `kernel/deps/setup.sh`, `kernel/build.sh -j8 -k`; docs/building.md).
 - 2단계: `gic_v2_irq.c`, `loader/sboot/`(옛 `shim/xcover5` + `mkadt_xcover5.py`를 옮기고 ADT를 mtk 로더와 맞춤).
