@@ -104,6 +104,11 @@
   실패 이유를 말하는 줄(`shared_region: … map(…)`)은 화면 위로 밀려 사진에 없음 → 영상 필요. 후보: eMMC 읽기 오류/데이터, 1 GiB RAM, 캐시 서명 검사.
   - 다음 개선: 커널 로그를 DRAM 영역([sboot] log_kernel)에 남기고 로더가 볼륨 아래 키로 보여 주기(옛 트리의 PREV BOOT LOG).
 
+- **boot3v 영상(20261129_200600) 원인**: `disallowing unsupported code signature page shift: 14` → `unable to create a validated cs_blob object: 85`
+  → `dyld cache '(null)' not loaded: code signature registration for shared cache failed`. Apple의 `arm_init.c`는 `memSize > 1 GiB`일 때만
+  16 KB 페이지, 아니면 하드웨어 4 KB 페이지. 정확히 1 GiB를 줘서 4 KB가 됐고 캐시의 16 KB 서명이 거부됨(Infinix는 약 4 GB라 문제 없었음).
+  조치: `[sboot] xnu_size = 0x5d800000`(MFC 위 상위 뱅크 끝까지, 1.46 GiB). USERDATA는 그대로, BOOT만 다시.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
