@@ -384,7 +384,7 @@ diff --git a/osfmk/conf/files.arm64 b/osfmk/conf/files.arm64
  osfmk/arm64/bcopy.s standard
  osfmk/arm64/bzero.s standard
  osfmk/arm/caches.c		standard
-@@ -104,3 +104,8 @@ osfmk/arm64/machine_remote_time.c optional config_mach_bridge_recv_time
+@@ -104,3 +104,9 @@ osfmk/arm64/machine_remote_time.c optional config_mach_bridge_recv_time
  osfmk/arm64/corecrypto/sha256_compress_arm64.s	standard
  
  osfmk/arm/counter.c	standard
@@ -392,6 +392,7 @@ diff --git a/osfmk/conf/files.arm64 b/osfmk/conf/files.arm64
 +osfmk/arm64/loader_return.c	optional nos_arm_asm
 +osfmk/arm64/user_exception_trace.c	standard
 +osfmk/arm64/gic_v3_irq.c	optional nos_arm_asm
++osfmk/arm64/gic_v2_irq.c	optional nos_arm_asm
 +osfmk/arm64/psci_smp.c	optional nos_arm_asm
 diff --git a/osfmk/kern/kalloc.h b/osfmk/kern/kalloc.h
 --- a/osfmk/kern/kalloc.h

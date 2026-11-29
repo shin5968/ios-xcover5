@@ -69,10 +69,19 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  	cpu_data_init(&BootCpuData);
  #if defined(HAS_APPLE_PAC)
  	/* bootstrap cpu process dependent key for kernel has been loaded by start.s */
-@@ -362,14 +370,19 @@ arm_init(
+@@ -362,14 +370,28 @@ arm_init(
  #endif /* defined(HAS_APPLE_PAC) */
  
  	PE_init_platform(FALSE, args); /* Get platform expert set up */
++	{
++		/* before the timebase is first read: which of the timers is the kernel's (machine_routines.c) */
++		extern bool ml_timer_physical;
++		uint32_t physical = 0;
++
++		if (PE_parse_boot_argn("phys_timer", &physical, sizeof(physical))) {
++			ml_timer_physical = physical != 0;
++		}
++	}
 +	loader_checkpoint(11);
  
  #if __arm64__
@@ -89,7 +98,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  
  #if (DEVELOPMENT || DEBUG)
  	unsigned long const *platform_stall_ptr = NULL;
-@@ -385,6 +398,7 @@ arm_init(
+@@ -385,6 +407,7 @@ arm_init(
  	}
  
  	platform_stall_panic_or_spin(PLATFORM_STALL_XNU_LOCATION_ARM_INIT);
@@ -97,7 +106,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  
  	chosen = NULL; // Force a re-lookup later on since VM addresses are not final at this point
  	dt_entry_size = 0;
-@@ -422,10 +436,13 @@ arm_init(
+@@ -422,10 +445,13 @@ arm_init(
  	}
  #endif
  
@@ -111,7 +120,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  	assert(master_cpu >= 0 && master_cpu <= ml_get_max_cpu_number());
  
  	BootCpuData.cpu_number = (unsigned short)master_cpu;
-@@ -439,11 +456,14 @@ arm_init(
+@@ -439,11 +465,14 @@ arm_init(
  	CpuDataEntries[master_cpu].cpu_data_paddr = (void *)((uintptr_t)(args->physBase)
  	    + ((uintptr_t)&BootCpuData
  	    - (uintptr_t)(args->virtBase)));
@@ -126,7 +135,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  
  	/*
  	 * Preemption is enabled for this thread so that it can lock mutexes without
-@@ -452,12 +472,16 @@ arm_init(
+@@ -452,12 +481,16 @@ arm_init(
  	 * preemption level is not really meaningful for the bootstrap thread.
  	 */
  	thread->machine.preemption_count = 0;
@@ -143,7 +152,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  
  	/*
  	 * Initialize the timer callout world
-@@ -465,6 +489,7 @@ arm_init(
+@@ -465,6 +498,7 @@ arm_init(
  	timer_call_init();
  
  	cpu_init();
@@ -151,7 +160,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  
  	processor_bootstrap();
  
-@@ -514,6 +539,7 @@ arm_init(
+@@ -514,6 +548,7 @@ arm_init(
  #endif  /* __ARM_PAN_AVAILABLE__ */
  
  	arm_vm_init(xmaxmem, args);
@@ -159,7 +168,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  
  	if (debug_boot_arg) {
  		patch_low_glo();
-@@ -527,7 +553,9 @@ arm_init(
+@@ -527,7 +562,9 @@ arm_init(
  
  	/* Setup debugging output. */
  	const unsigned int serial_exists = serial_init();
@@ -169,7 +178,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  	kprintf("kprintf initialized\n");
  
  	serialmode = 0;
-@@ -569,6 +597,7 @@ arm_init(
+@@ -569,6 +606,7 @@ arm_init(
  		disableConsoleOutput = FALSE;     /* Allow printfs to happen */
  	}
  	PE_create_console();
@@ -177,7 +186,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  
  	/* setup console output */
  	PE_init_printf(FALSE);
-@@ -647,6 +676,7 @@ arm_init(
+@@ -647,6 +685,7 @@ arm_init(
  	 * against string vulnerabilities
  	 */
  	__stack_chk_guard &= ~(0xFFULL << 8);
@@ -185,7 +194,7 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  	machine_startup(args);
  }
  
-@@ -673,6 +703,9 @@ arm_init_cpu(
+@@ -673,6 +712,9 @@ arm_init_cpu(
  
  
  	machine_set_current_thread(cpu_data_ptr->cpu_active_thread);
@@ -334,7 +343,28 @@ diff --git a/osfmk/arm64/cpu.c b/osfmk/arm64/cpu.c
 diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
 --- a/osfmk/arm64/machine_routines.c
 +++ b/osfmk/arm64/machine_routines.c
-@@ -734,6 +734,8 @@ ml_get_machine_mem(void)
+@@ -453,9 +453,20 @@ user_cont_hwclock_allowed(void)
+  *
+  */
+ 
++/*
++ * The EL1 physical timer instead of the virtual one (boot-arg phys_timer=1, set by arm_init() before the
++ * first look at the timebase). For firmware that leaves every core's CNTVOFF_EL2 different and the
++ * virtual counters apart, as Samsung's S-Boot does on the Exynos phones: the count is then CNTPCT_EL0,
++ * the timer CNTP_* (its interrupt PPI 30), and user space asks the kernel for the time.
++ */
++bool ml_timer_physical;
++
+ uint8_t
+ user_timebase_type(void)
+ {
++	if (ml_timer_physical) {
++		return USER_TIMEBASE_NONE;
++	}
+ #if HAS_ACNTVCT
+ 	return USER_TIMEBASE_NOSPEC_APPLE;
+ #elif __ARM_ARCH_8_6__
+@@ -734,6 +745,8 @@ ml_get_machine_mem(void)
  	return machine_info.memory_size;
  }
  
@@ -343,7 +373,7 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
  __attribute__((noreturn))
  void
  halt_all_cpus(boolean_t reboot)
-@@ -745,6 +747,8 @@ halt_all_cpus(boolean_t reboot)
+@@ -745,6 +758,8 @@ halt_all_cpus(boolean_t reboot)
  		printf("CPU halted\n");
  		PEHaltRestart(kPEHaltCPU);
  	}
@@ -352,7 +382,7 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
  	while (1) {
  		;
  	}
-@@ -932,6 +936,99 @@ ml_read_chip_revision(unsigned int *rev __unused)
+@@ -932,6 +947,99 @@ ml_read_chip_revision(unsigned int *rev __unused)
  #endif
  }
  
@@ -452,7 +482,7 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
  void
  ml_parse_cpu_topology(void)
  {
-@@ -945,6 +1042,7 @@ ml_parse_cpu_topology(void)
+@@ -945,6 +1053,7 @@ ml_parse_cpu_topology(void)
  	int64_t cluster_max_cpu_phys_id[MAX_CPU_CLUSTER_PHY_ID + 1];
  	const boolean_t cpus_boot_arg_present = PE_parse_boot_argn("cpus", &cpu_boot_arg, sizeof(cpu_boot_arg));
  	const boolean_t cpumask_boot_arg_present = PE_parse_boot_argn("cpumask", &cpumask_boot_arg, sizeof(cpumask_boot_arg));
@@ -460,7 +490,7 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
  
  	// The cpus=N and cpumask=N boot args cannot be used simultaneously. Flag this
  	// so that we trigger a panic later in the boot process, once serial is enabled.
-@@ -1005,6 +1103,20 @@ ml_parse_cpu_topology(void)
+@@ -1005,6 +1114,20 @@ ml_parse_cpu_topology(void)
  		cpu->phys_id = (uint32_t)ml_readprop(child, "reg", ML_READPROP_MANDATORY);
  
  		cpu->l2_access_penalty = (uint32_t)ml_readprop(child, "l2-access-penalty", 0);
@@ -481,7 +511,7 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
  		cpu->l2_cache_size = (uint32_t)ml_readprop(child, "l2-cache-size", 0);
  		cpu->l2_cache_id = (uint32_t)ml_readprop(child, "l2-cache-id", 0);
  		cpu->l3_cache_size = (uint32_t)ml_readprop(child, "l3-cache-size", 0);
-@@ -1107,6 +1219,7 @@ ml_parse_cpu_topology(void)
+@@ -1107,6 +1230,7 @@ ml_parse_cpu_topology(void)
  	cluster_offsets[0] = 0;
  #endif
  	assert(topology_info.boot_cpu != NULL);
@@ -489,7 +519,7 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
  	ml_read_chip_revision(&topology_info.chip_revision);
  
  	/*
-@@ -1427,17 +1540,15 @@ ml_processor_register(ml_processor_info_t *in_processor_info,
+@@ -1427,17 +1551,15 @@ ml_processor_register(ml_processor_info_t *in_processor_info,
  	processor_t processor = PERCPU_GET_RELATIVE(processor, cpu_data, this_cpu_datap);
  	if (!is_boot_cpu) {
  		processor_init(processor, this_cpu_datap->cpu_number, pset);
@@ -515,9 +545,65 @@ diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
  
  	*processor_out = processor;
  	*ipi_handler_out = cpu_signal_handler;
-@@ -2237,8 +2348,16 @@ _enable_virtual_timer(void)
+@@ -2027,7 +2149,11 @@ ml_set_decrementer(uint32_t dec_value)
+ 	if (cdp->cpu_set_decrementer_func) {
+ 		cdp->cpu_set_decrementer_func(dec_value);
+ 	} else {
+-		__builtin_arm_wsr64("CNTV_TVAL_EL0", (uint64_t)dec_value);
++		if (ml_timer_physical) {
++			__builtin_arm_wsr64("CNTP_TVAL_EL0", (uint64_t)dec_value);
++		} else {
++			__builtin_arm_wsr64("CNTV_TVAL_EL0", (uint64_t)dec_value);
++		}
+ 	}
+ }
+ 
+@@ -2049,6 +2175,9 @@ nonspeculative_timebase(void)
+ 	// "Reads of CNT[PV]CT[_EL0] can occur speculatively and out of order relative
+ 	// to other instructions executed on the same processor."
+ 	__builtin_arm_isb(ISB_SY);
++	if (ml_timer_physical) {
++		return __builtin_arm_rsr64("CNTPCT_EL0");
++	}
+ 	return __builtin_arm_rsr64("CNTVCT_EL0");
+ #endif
+ }
+@@ -2121,7 +2250,7 @@ ml_get_speculative_timebase(void)
+ 	do {
+ 		timebase = getCpuDatap()->cpu_base_timebase;
+ 		os_compiler_barrier();
+-		clock = __builtin_arm_rsr64("CNTVCT_EL0");
++		clock = ml_timer_physical ? __builtin_arm_rsr64("CNTPCT_EL0") : __builtin_arm_rsr64("CNTVCT_EL0");
+ 
+ 		os_compiler_barrier();
+ 	} while (getCpuDatap()->cpu_base_timebase != timebase);
+@@ -2148,7 +2277,7 @@ ml_get_decrementer(void)
+ 	} else {
+ 		uint64_t wide_val;
+ 
+-		wide_val = __builtin_arm_rsr64("CNTV_TVAL_EL0");
++		wide_val = ml_timer_physical ? __builtin_arm_rsr64("CNTP_TVAL_EL0") : __builtin_arm_rsr64("CNTV_TVAL_EL0");
+ 		dec = (uint32_t)wide_val;
+ 		assert(wide_val == (uint64_t)dec);
+ 	}
+@@ -2159,7 +2288,7 @@ ml_get_decrementer(void)
+ boolean_t
+ ml_get_timer_pending(void)
+ {
+-	uint64_t cntv_ctl = __builtin_arm_rsr64("CNTV_CTL_EL0");
++	uint64_t cntv_ctl = ml_timer_physical ? __builtin_arm_rsr64("CNTP_CTL_EL0") : __builtin_arm_rsr64("CNTV_CTL_EL0");
+ 	return ((cntv_ctl & CNTV_CTL_EL0_ISTATUS) != 0) ? TRUE : FALSE;
+ }
+ 
+@@ -2236,9 +2365,22 @@ _enable_virtual_timer(void)
+ {
  	uint64_t cntvctl = CNTV_CTL_EL0_ENABLE; /* One wants to use 32 bits, but "mrs" prefers it this way */
  
++	if (ml_timer_physical) {
++		__builtin_arm_wsr64("CNTP_CTL_EL0", cntvctl);   /* the same ENABLE bit */
++		__builtin_arm_wsr64("CNTV_CTL_EL0", CNTV_CTL_EL0_IMASKED);
++		return;
++	}
  	__builtin_arm_wsr64("CNTV_CTL_EL0", cntvctl);
 +#if defined(APPLE_ARM64_ARCH_FAMILY)
  	/* disable the physical timer as a precaution, as its registers reset to architecturally unknown values */

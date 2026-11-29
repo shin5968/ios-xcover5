@@ -48,6 +48,8 @@
 #include <pexpert/arm64/board_config.h>
 #include <vm/pmap.h>
 
+extern bool ml_timer_physical;         /* machine_routines.c: boot-arg phys_timer */
+
 #if defined(GENERIC_PSCI_SMP)
 
 #define PSCI_CPU_OFF            0x84000002u
@@ -239,6 +241,9 @@ psci_smp_cpu_off(void)
 	__builtin_arm_wsr("DAIFSet", DAIFSC_ALL);
 	/* leave nothing behind that would interrupt a core that is no longer there */
 	__builtin_arm_wsr64("CNTV_CTL_EL0", CNTV_CTL_EL0_IMASKED);
+	if (ml_timer_physical) {              /* (the timer of phys_timer=1) */
+		__builtin_arm_wsr64("CNTP_CTL_EL0", CNTP_CTL_EL0_IMASKED);
+	}
 	gic_v3_irq_cpu_shutdown();
 	os_atomic_store(&psci_smp_cpu_stage[cpu_number()], PSCI_SMP_CPU_OFF, release);
 	__builtin_arm_dsb(DSB_SY);

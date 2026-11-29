@@ -27,6 +27,8 @@
 #include <vm/vm_page.h>
 #include <vm/vm_compressor.h>
 
+extern bool ml_timer_physical;         /* machine_routines.c: boot-arg phys_timer */
+
 /*
  * The console log handed back to the loader. A long session writes more than fits, and both
  * ends matter: the start of the boot is kept as it is, and of everything after it the most
@@ -247,6 +249,9 @@ loader_jump(uint64_t reason, uint64_t code)
 	 */
 	if (PE_parse_boot_argn("bootcpu", &own_core, sizeof(own_core))) {
 		__builtin_arm_wsr64("CNTV_CTL_EL0", CNTV_CTL_EL0_IMASKED);
+		if (ml_timer_physical) {              /* (the timer of phys_timer=1) */
+			__builtin_arm_wsr64("CNTP_CTL_EL0", CNTP_CTL_EL0_IMASKED);
+		}
 		gic_v3_irq_cpu_shutdown();
 	}
 #endif

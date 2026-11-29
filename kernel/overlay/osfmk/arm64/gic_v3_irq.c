@@ -23,6 +23,9 @@
  *
  * Registers come from the device tree node /arm-io/gic:
  *   reg = <distributor offset, size, redistributor offset, size>
+ *
+ * A node that says gic-version = 2 is a GICv2 (the Exynos phones): every function below then hands
+ * over to its twin in gic_v2_irq.c.
  */
 #include <mach/mach_types.h>
 #include <kern/debug.h>
@@ -119,6 +122,21 @@ struct gic_spi {
 static struct gic_spi gic_spi[GIC_SPI_MOST];
 static decl_simple_lock_data(, gic_spi_lock);
 
+/* gic_v2_irq.c */
+bool gic_v2_probe(void);
+void gic_v2_irq_cpu_init(void);
+void gic_v2_irq_quiesce(void);
+void gic_v2_irq_cpu_shutdown(void);
+void gic_v2_irq_signal(uint32_t phys_id);
+void gic_v2_irq_signal_stop(uint32_t phys_id);
+kern_return_t gic_v2_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint32_t intid), void *context);
+void gic_v2_spi_mask(uint32_t intid);
+void gic_v2_spi_unmask(uint32_t intid);
+void gic_v2_spi_detach(uint32_t intid);
+uint64_t gic_v2_spi_count(uint32_t intid);
+/* decided by the boot processor's first gic_v3_irq_cpu_init(), before any other processor starts */
+static bool gic_v2;
+
 void gic_v3_irq_cpu_init(void);
 void gic_v3_irq_quiesce(void);
 kern_return_t gic_v3_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint32_t intid), void *context);
@@ -171,12 +189,20 @@ gic_send_sgi(uint32_t phys_id, uint32_t sgi)
 void
 gic_v3_irq_signal(uint32_t phys_id)
 {
+	if (gic_v2) {
+		gic_v2_irq_signal(phys_id);
+		return;
+	}
 	gic_send_sgi(phys_id, GIC_SGI_SIGNAL);
 }
 
 void
 gic_v3_irq_signal_stop(uint32_t phys_id)
 {
+	if (gic_v2) {
+		gic_v2_irq_signal_stop(phys_id);
+		return;
+	}
 	gic_send_sgi(phys_id, GIC_SGI_STOP);
 }
 
@@ -211,6 +237,10 @@ gic_distributor_settle(void)
 void
 gic_v3_spi_mask(uint32_t intid)
 {
+	if (gic_v2) {
+		gic_v2_spi_mask(intid);
+		return;
+	}
 	if (gicd_base != 0 && intid >= GIC_INTID_SPI_MIN && intid < GIC_INTID_SPURIOUS_MIN) {
 		gic_write32(gicd_base + GICD_ICENABLER(intid / 32), 1u << (intid % 32));
 		gic_distributor_settle();
@@ -220,6 +250,10 @@ gic_v3_spi_mask(uint32_t intid)
 void
 gic_v3_spi_unmask(uint32_t intid)
 {
+	if (gic_v2) {
+		gic_v2_spi_unmask(intid);
+		return;
+	}
 	if (gicd_base != 0 && intid >= GIC_INTID_SPI_MIN && intid < GIC_INTID_SPURIOUS_MIN) {
 		gic_write32(gicd_base + GICD_ISENABLER(intid / 32), 1u << (intid % 32));
 	}
@@ -237,6 +271,10 @@ gic_v3_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint
 	uint64_t mpidr = __builtin_arm_rsr64("MPIDR_EL1");
 	struct gic_spi *slot = NULL;
 	uint32_t config;
+
+	if (gic_v2) {
+		return gic_v2_spi_attach(intid, edge, handler, context);
+	}
 
 	if (gicd_base == 0 || intid < GIC_INTID_SPI_MIN || intid >= GIC_INTID_SPURIOUS_MIN || handler == NULL) {
 		return KERN_INVALID_ARGUMENT;
@@ -280,6 +318,10 @@ gic_v3_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint
 void
 gic_v3_spi_detach(uint32_t intid)
 {
+	if (gic_v2) {
+		gic_v2_spi_detach(intid);
+		return;
+	}
 	gic_v3_spi_mask(intid);
 	if (gicd_base != 0 && intid >= GIC_INTID_SPI_MIN && intid < GIC_INTID_SPURIOUS_MIN) {
 		gic_write32(gicd_base + GICD_ICPENDR(intid / 32), 1u << (intid % 32));
@@ -298,6 +340,9 @@ gic_v3_spi_detach(uint32_t intid)
 uint64_t
 gic_v3_spi_count(uint32_t intid)
 {
+	if (gic_v2) {
+		return gic_v2_spi_count(intid);
+	}
 	for (unsigned i = 0; i < GIC_SPI_MOST; i++) {
 		if (gic_spi[i].intid == intid) {
 			return gic_spi[i].count;
@@ -355,6 +400,10 @@ gic_v3_irq_quiesce(void)
 {
 	int cpu;
 
+	if (gic_v2) {
+		gic_v2_irq_quiesce();
+		return;
+	}
 	if (gicd_base == 0) {
 		return;         /* as early as this there is no interrupt, nor a cpu number to ask for */
 	}
@@ -388,6 +437,10 @@ gic_v3_irq_cpu_shutdown(void)
 {
 	vm_offset_t gicr;
 
+	if (gic_v2) {
+		gic_v2_irq_cpu_shutdown();
+		return;
+	}
 	if (gicd_base == 0) {
 		return;
 	}
@@ -429,7 +482,16 @@ gic_v3_irq_cpu_init(void)
 	int cpu = cpu_number();
 	vm_offset_t gicr;
 	uint32_t mine = 1u << GIC_INTID_VTIMER;
+	static bool probed;
 
+	if (!probed) {
+		probed = true;
+		gic_v2 = gic_v2_probe();
+	}
+	if (gic_v2) {
+		gic_v2_irq_cpu_init();
+		return;
+	}
 	if (gicd_base == 0) {
 		DTEntry entry;
 		void const *prop;
