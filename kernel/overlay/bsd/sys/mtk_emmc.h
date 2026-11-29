@@ -10,6 +10,9 @@
 __BEGIN_DECLS
 int mtk_emmc_root(dev_t *root);        /* emmc_root=1: the device, set up on the first call; 0 or an errno */
 void mtk_emmc_devfs(void);             /* /dev/emmc0, /dev/remmc0 once devfs is up */
+/* the same for an Exynos phone's eMMC (bsd/dev/exynos_dwmmc.c, feature emmc-dwmmc): mtk_emmc_root hands over */
+int exynos_dwmmc_root(dev_t *root);
+void exynos_dwmmc_devfs(void);
 __END_DECLS
 
 #endif /* _SYS_MTK_EMMC_H_ */

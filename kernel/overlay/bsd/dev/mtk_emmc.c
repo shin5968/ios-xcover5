@@ -425,6 +425,9 @@ mtk_emmc_root(dev_t *root)
 		*root = makedev(emmc_bmajor, 0);
 		return 0;
 	}
+	if (hakios_board_has(HAKIOS_HAS_EMMC_DWMMC)) {
+		return exynos_dwmmc_root(root);         /* an Exynos phone's eMMC (bsd/dev/exynos_dwmmc.c) */
+	}
 	if (!hakios_board_wants(HAKIOS_HAS_EMMC_MSDC, "emmc_root=1")) {
 		return ENXIO;
 	}
@@ -456,6 +459,7 @@ mtk_emmc_root(dev_t *root)
 void
 mtk_emmc_devfs(void)
 {
+	exynos_dwmmc_devfs();
 	if (emmc_bmajor < 0 || emmc_cmajor < 0) {
 		return;
 	}
