@@ -49,7 +49,7 @@
 
 ## 지금 상태
 
-- 2026-11-29: 트리 `hakios-xcover5`(옛 트리 옆 폴더)(mtk-helio `fa0e15f`에서 브랜치 `xcover5`, 아직 push 안 함).
+- 2026-11-29: 트리 `hakios-xcover5`(옛 트리 옆 폴더)(mtk-helio `fa0e15f`에서 로컬 브랜치 `xcover5-helio`, 원격 `xc5`의 같은 이름 브랜치). 그 브랜치의 `check` CI(make check + kernel/verify.sh) 통과(run 46247221792).
   보드 파일·스키마·기능 이름 추가, `exynos_s2mu106.c` 작성(빌드 목록 `0001-build.patch`와 `hakios_input_init`에 연결).
   `make check` 중 Python 테스트 17개, `tests/run.sh`(C 호스트 테스트) 통과. 커널은 아직 한 번도 안 빌드됨(Darwin 도구 필요).
   - s2mu106 사실(삼성 A21s 커널 GPL에서 읽음, 복사 없음): RVBAT 0x04(mV = raw·1000>>13), RCUR_CC 0x06(2의 보수, mA = raw·1000>>12,
