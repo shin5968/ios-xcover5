@@ -147,6 +147,14 @@
   볼륨 위 = 이전 페이지, 볼륨 아래 = 다음 페이지). 강제 재시작(전원 + 볼륨 아래 7초, 볼륨 아래 계속 누름)이 바로 로그로 이어짐.
   **boot8**: boot7 + 로그 보관, `build/images/xc5-helio-boot8.tar`(SHA256 `a61b00bf...99eb84`).
 
+- **boot8 결과(로그 보관 사진 7쪽): 뷰어 동작.** 마지막 줄 `[ramlog: copy 24, 35 s after boot]` → 35초에 커널 스레드가 더 못 돎.
+  그 직전: backboardd[12]가 MiniIOMobileFramebuffer selector 57·15·22·8·28·29·33(일부 not implemented), `minisandbox: request 28`.
+  즉 화면 서버가 첫 그림을 준비하는 순간 정지. 그 전은 정상: 4코어 online(트램펄린, GICv2 인터페이스 0x2/0x4/0x8, PPI 30),
+  `MiniIOMobileFramebuffer: display 750x1624 on a panel of 720x1480`, eMMC 2361 MB APFS, launchd·SpringBoard·init 점검 프로그램들,
+  `!SpringBoard: WallpaperKit takes a wallpaper of any screen class`, `!orientation: kern.hakios.accel says "none"`.
+  boot4(cpus=1, fbscale 없음)는 로고를 그렸으므로 둘을 나눠 시험: **boot9a**(`cpus=4`, fbscale 없음, `784e6c4b...1fa8f4`),
+  **boot9b**(`cpus=1 fbscale=2`, `e40ca747...19d4ee`).
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
