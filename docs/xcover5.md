@@ -118,6 +118,12 @@
   `lsd[27] denied attempt to escape CPU monitor (missing required entitlement)` 반복. 다음: boot4(콘솔 없음)로 화면 확인.
   날짜 1970: RTC(`pmic-s2mpu12`) 아직 안 옮김.
 
+- **boot4 결과(사용자): 사과 로고에서 안 넘어감**(boot4v도 콘솔이 멈춘 뒤 로고). 콘솔 멈춤은 backboardd가 화면을 가져가서일 수 있음
+  (정상). mtk-helio 기준은 CPU 4개로 약 85초에 SpringBoard가 그리기 시작(`MiniIOMobileFramebuffer: N frames in … ms`가 5초마다).
+  우리는 `cpus=1`, 매 부팅이 첫 부팅(`/private/var`가 RAM). **boot5v**: `cpus=8 fbscale=2`(+`-v`), ADT에 코어 8개(MPIDR 0x0-0x300,
+  0x10000-0x10300), 이 커널에서 첫 SMP(GICv2 SGI, PSCI). `build/images/xc5-helio-boot5v.tar`(SHA256 `7fe97fdd...0334036`).
+  - 로그를 못 보는 문제는 남음: 화면을 시스템이 가져가면 커널 줄이 안 보임 → 로그 보관(log_kernel 영역 + 로더 뷰어)이 곧 필요.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
