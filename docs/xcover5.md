@@ -35,7 +35,7 @@
 | Metal | y2sios의 Metal 드라이버(드롭 존) | mtk-helio `userland/src/metal`, `tools/mesa` | 할 일 |
 | Wi-Fi | `xc5_scsc.c` + A50 `hakios.*`(sta/apple80211/net/wpa) | `xc5_scsc.c`를 mtk-helio의 `hakios_sta.c`/`hakios_apple80211.c`/`hakios_net.c`/`hakios_wpa.c` 위로(같은 계열 코드). 기능 `wifi-scsc` | 할 일 (큼) |
 | 사용자 영역 | 기준 폰의 16.7.16(20H392) 루트를 USERDATA에, 라이브러리는 CACHE 드롭 존 | **16.7.16(20H392) 유지(사용자 결정, 2026-11-29)**. mtk-helio `system/fetch.sh`/`userland/build.sh`는 20F66(16.5)에 맞춰져 있으므로 빌드 번호·주입 라이브러리를 20H392로 맞춰야 함 | 할 일 |
-| 빌드 | GitHub Actions macos-15가 옛 패치로 커널 빌드 | mtk-helio CI는 `make check`와 `kernel/verify.sh`만(커널은 안 빌드) → macOS 러너에서 `kernel/assemble.sh` + `deps/setup.sh` + `build.sh` 워크플로 추가 | 할 일 |
+| 빌드 | GitHub Actions macos-15가 옛 패치로 커널 빌드 | `.github/workflows/kernel.yml`(macos-15): theos `iPhoneOS16.5.sdk`(sparse clone) → `kernel/assemble.sh` → `kernel/deps/setup.sh` → `kernel/build.sh -k`, 산출물 `kernel`(Mach-O + build.log) | **완료**(run 46247464839, 약 3분) |
 
 ## 단계 (각 단계는 폰에서 확인한 뒤 다음으로)
 
@@ -57,8 +57,11 @@
     충전기 STATUS0 0x0E [2:0]=3/5 입력 정상, [7:5]=0xA0/0x60 충전 중, STATUS1 0x0F bit0 완료/bit1 top-off.
     I2C0: 0x13830000(s3c2440), 핀 gpp0-0/1 기능 2(pinctrl_peri 0x139B0000+0x20), 게이트 CMU_PERI+0x203C bit 21(수동 모드일 때만).
 
+- 2026-11-29: **커널 빌드 성공**(kernel CI 46247464839, 2분 55초, 첫 시도). `mach.development.bcm2837` 15,742,200 B,
+  SHA256 `ef1dce7e...ddf1cd3`. 안에 `Samsung Galaxy XCover5`/`exynos850` 보드 테이블, `exynos_s2mu106.o`, `HakiosBattery` 있음 확인.
+  받기: `gh run download ID -R shin5968/ios-xcover5 -n kernel -D out`. 아직 이걸 부팅할 로더가 없음(2단계).
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
-- 1단계: macOS CI 워크플로(`kernel/assemble.sh`, `kernel/deps/setup.sh`, `kernel/build.sh -j8 -k`; docs/building.md).
 - 2단계: `gic_v2_irq.c`, `loader/sboot/`(옛 `shim/xcover5` + `mkadt_xcover5.py`를 옮기고 ADT를 mtk 로더와 맞춤).
