@@ -16,7 +16,7 @@ BOARD=${HAKIOS_BOARD:-xcover5}
 KERNEL=$1 STOCK=$2 OUT=$3
 shift 3
 ARGS="$*"
-[ -n "$ARGS" ] || ARGS="-v debug=0x8 keepsyms=1 cpus=1 phys_timer=1 mtk_uart=0 wdt=-1"
+[ -n "$ARGS" ] || ARGS="-v keepsyms=1 cpus=1 phys_timer=1 mtk_uart=0 wdt=-1"
 CPUS=$(printf '%s\n' $ARGS | sed -n 's/^cpus=//p' | tail -1)
 WORK=$ROOT/build/sboot/$BOARD
 mkdir -p "$WORK"

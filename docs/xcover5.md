@@ -70,8 +70,14 @@
     done`, `starting the kernel`) → 커널 글자(`gic: v2 ... timer PPI 30`은 kprintf라 화면엔 안 나올 수 있음), 멈춘 곳.
   - 되돌리기: 옛 트리의 마지막 이미지(a32mtl2의 console tar)를 Odin AP로. USERDATA는 건드리지 않음.
 
+- **boot1 결과(사진, 2026-11-29): 커널이 루트 찾기까지 감.** 패닉 화면 아래쪽만 찍힘. 백트레이스(사진에서 읽고
+  `mach.development.bcm2837` 심볼로 풀이): `kernel_bootstrap_thread → bsd_init → IOFindBSDRoot → IOFindBSDRoot.cold.3 → panic`,
+  pid 0 kernel_task, CORE 0. → S-Boot 로더, ADT, GICv2, 물리 타이머(부팅 진행), 화면 콘솔 모두 동작. 루트 드라이버가 없으니
+  예상한 정지. 화면 글자가 두 번씩 찍힌 것은 `debug=0x8`(kprintf도 화면으로) 때문으로 판단 → 기본 인자에서 뺌.
+  심볼 풀이 도구: 백트레이스 주소를 `nm`처럼 찾는 작은 스크립트(LC_SYMTAB), 다음에 dev 도구로 넣을 것.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
-- 폰에서 `xc5-helio-boot1.tar` 결과 보기(사진/영상). 커널이 콘솔에 아무것도 못 쓰면: 화면 콘솔 색(mtkloader의 vc_colors alpha), 커널 로그를 [sboot] log_kernel 영역에도 쓰기.
+- 커널 로그를 [sboot] log_kernel 영역에도 쓰기(재부팅 뒤 읽기, 화면에서 스크롤된 패닉 첫 줄 보기).
 - 그다음 4단계: `exynos_dwmmc.c`(eMMC 루트).
