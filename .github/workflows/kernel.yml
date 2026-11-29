@@ -82,6 +82,7 @@ jobs:
             [ -f "$f" ] || continue
             case "$f" in *.o|*.new|*.h) ;; *) cp "$f" out/prebuilt-userland/ ;; esac
           done
+          [ -f userland/hello ] && cp userland/hello out/prebuilt-userland/
           ls out/prebuilt-userland
           [ -f out/prebuilt-userland/stage0 ] && [ -f out/prebuilt-userland/init ]
 

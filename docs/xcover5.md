@@ -34,7 +34,7 @@
 | GPU | `XC5GPU.cpp`(Panfrost식 커널 반쪽) | mtk-helio `HakiosMali.cpp`는 `mtk_mali_*` 함수(작업 제출·MMU·BO)로 `mtk_mali.c`를 부름 → `exynos_mali.c`가 같은 함수들을 제공(작업·MMU는 `mtk_mali.c`에서, 전원은 XC5GPU의 G3D 순서에서) | 할 일 |
 | Metal | y2sios의 Metal 드라이버(드롭 존) | mtk-helio `userland/src/metal`, `tools/mesa` | 할 일 |
 | Wi-Fi | `xc5_scsc.c` + A50 `hakios.*`(sta/apple80211/net/wpa) | `xc5_scsc.c`를 mtk-helio의 `hakios_sta.c`/`hakios_apple80211.c`/`hakios_net.c`/`hakios_wpa.c` 위로(같은 계열 코드). 기능 `wifi-scsc` | 할 일 (큼) |
-| 사용자 영역 | 기준 폰의 16.7.16(20H392) 루트를 USERDATA에, 라이브러리는 CACHE 드롭 존 | **16.7.16(20H392) 유지(사용자 결정, 2026-11-29)**. mtk-helio `system/fetch.sh`/`userland/build.sh`는 20F66(16.5)에 맞춰져 있으므로 빌드 번호·주입 라이브러리를 20H392로 맞춰야 함 | 할 일 |
+| 사용자 영역 | 기준 폰의 16.7.16(20H392) HFS+ 루트를 USERDATA에, 라이브러리는 CACHE 드롭 존 | **APFS + 16.5(20F66), mtk-helio 그대로(사용자 결정, 2026-11-29, 16.7.16 결정을 바꿈)**: `inject.c` 등이 20F66 공유 캐시 주소를 하드코딩해서. system.apfs를 USERDATA에(Odin sparse, 지금 설치를 지움), root.apfs는 페이로드 램디스크(md1), `/private/var`는 RAM | 진행 중 |
 | 빌드 | GitHub Actions macos-15가 옛 패치로 커널 빌드 | `.github/workflows/kernel.yml`(macos-15): theos `iPhoneOS16.5.sdk`(sparse clone) → `kernel/assemble.sh` → `kernel/deps/setup.sh` → `kernel/build.sh -k`, 산출물 `kernel`(Mach-O + build.log) | **완료**(run 46247464839, 약 3분) |
 
 ## 단계 (각 단계는 폰에서 확인한 뒤 다음으로)
@@ -82,6 +82,13 @@
   **예상 정지**: 루트 마운트 실패 — 지금 USERDATA는 옛 트리의 HFS+인데, 이 커널(mtk-helio)에는 HFS가 없고 APFS(읽기 + 제자리 쓰기)만 있음.
 - **결정 필요(사용자)**: 루트 파일 시스템. (1) mtk-helio 방식: 16.7.16 시스템을 APFS 이미지로 만들어 USERDATA에(지금 설치를 지움),
   `/private/var`는 RAM(재부팅하면 설정 사라짐). (2) 지금 HFS+ 루트 유지: 옛 트리의 HFS(Apple hfs 소스를 커널에 넣는 패치 계열)를 이 트리로 옮김.
+
+- **APFS 흐름(2026-11-29)**: 시스템 파일은 WSL 리눅스 파일 시스템의 작업 사본 `~/hx/hakios`(이 저장소의 clone, NTFS는 링크·대소문자 때문에 안 됨)에서:
+  1. `system/fetch-dl.sh`(로컬 전용, 디스크 이미지 3개만 받기) → `system/fetch.sh`(풀기; WSL에 Ubuntu `7zip` 26.00 설치함).
+  2. 우리 프로그램은 커널 CI가 컴파일(`prebuilt-userland`, Apple 파일 없음) → `prebuilt/userland/`에 복사 → `PREBUILT=1 userland/build.sh`
+     → `userland/root.apfs`, `userland/system.apfs`.
+  3. `tools/sboot/mkuserdata.py userland/system.apfs …userdata.tar`(Odin AP, USERDATA 전부 지움),
+     `RAMDISK=userland/root.apfs LOADER=… tools/sboot/mkimage.sh KERNEL ../boot_phone.img OUT.img -v keepsyms=1 cpus=1 phys_timer=1 mtk_uart=0 wdt=-1 rd=md0 emmc_root=1`.
 
 ## 다음 행동
 
