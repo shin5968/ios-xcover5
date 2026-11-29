@@ -59,7 +59,7 @@
 
 - 2026-11-29: **커널 빌드 성공**(kernel CI 46247464839, 2분 55초, 첫 시도). `mach.development.bcm2837` 15,742,200 B,
   SHA256 `ef1dce7e...ddf1cd3`. 안에 `Samsung Galaxy XCover5`/`exynos850` 보드 테이블, `exynos_s2mu106.o`, `HakiosBattery` 있음 확인.
-  받기: `gh run download ID -R shin5968/ios-xcover5 -n kernel -D out`. 아직 이걸 부팅할 로더가 없음(2단계).
+  받기(원격 `xc5` 저장소에서): `gh run download ID -n kernel -D out`. 아직 이걸 부팅할 로더가 없음(2단계).
 
 ## 다음 행동
 
