@@ -55,12 +55,27 @@ vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 #define MT6768_UART_LSR_DR      0x01
 
 static vm_offset_t gMT6577UartBase = 0;
+/*
+ * 0 not known yet (the boot arguments are not there), 1 on, -1 off. Boot-arg mtk_uart=0 is for a board
+ * that is not MediaTek's (devices/xcover5): what is at 0x11002000 there is some other block, and every
+ * character of the console would read and write it.
+ */
+static int gMT6577UartState = 0;
 
 extern "C" {
 void
 mt6577_uart_init(void)
 {
-	if (gMT6577UartBase == 0) {
+	if (gMT6577UartState == 0) {
+		uint32_t on = 1;
+
+		if (!PE_state.initialized) {
+			return;
+		}
+		(void)PE_parse_boot_argn("mtk_uart", &on, sizeof(on));
+		gMT6577UartState = on ? 1 : -1;
+	}
+	if (gMT6577UartState > 0 && gMT6577UartBase == 0) {
 		gMT6577UartBase = ml_io_map(MT6768_UART_PADDR, 0x1000);
 	}
 }
@@ -68,6 +83,9 @@ mt6577_uart_init(void)
 void
 mt6577_uart_putc(char c)
 {
+	if (gMT6577UartState < 0) {
+		return;
+	}
 	if (gMT6577UartBase == 0) {
 		mt6577_uart_init();
 		if (gMT6577UartBase == 0) {
@@ -268,7 +286,9 @@ IOService *
 GenericARMPE::probe(IOService * provider, SInt32 * score)
 {
 	mt6577_uart_init();
-	mt6577_uart_puts("[GenericARMPE] Early console initialized on MediaTek MT6577 UART (0x11002000)\n");
+	if (gMT6577UartState > 0) {
+		mt6577_uart_puts("[GenericARMPE] Early console initialized on MediaTek MT6577 UART (0x11002000)\n");
+	}
 
 	/*
 	 * IODTPlatformExpert::probe() wants an IONameMatch against the root

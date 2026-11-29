@@ -12,6 +12,9 @@ on:
       - "soc/**"
       - "devices/**"
       - "tools/boards.py"
+      - "loader/sboot/**"
+      - "loader/mkpayload.py"
+      - "tools/sboot/**"
       - ".github/workflows/kernel.yml"
 
 concurrency:
@@ -64,6 +67,15 @@ jobs:
           mkdir -p out
           cp "$out" out/
           [ -d "$out.dSYM" ] || true
+          shasum -a 256 out/* | tee out/SHA256
+
+      - name: The S-Boot loader, the device tree and the payload (devices/xcover5)
+        run: |
+          tools/get-zig.sh
+          loader/sboot/build.sh
+          python3 tools/sboot/mkadt.py xcover5 out/device-tree.adt --cpus 1
+          python3 loader/mkpayload.py -o out/payload.bin kernel=out/mach.development.bcm2837             adt=out/device-tree.adt --cmdline "-v debug=0x8 keepsyms=1 cpus=1 phys_timer=1 mtk_uart=0 wdt=-1"
+          cp build/sboot/xcover5/Image out/sboot-Image
           shasum -a 256 out/* | tee out/SHA256
 
       - uses: actions/upload-artifact@v4

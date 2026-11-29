@@ -1,0 +1,465 @@
+/*
+ * The loader for a phone that Samsung's S-Boot starts (devices/xcover5): S-Boot loads the BOOT image's
+ * kernel, which is this, and its ramdisk, which is the payload of loader/mkpayload.py ("XNUP": the kernel's
+ * Mach-O, the device tree tools/sboot/mkadt.py made, the boot arguments). This copies the kernel's
+ * segments into its RAM, puts the device tree and boot_args after it and starts it, as mtkloader.c's
+ * run_xnu() does on the MediaTek phone -- with nothing of Android behind it and no way back.
+ *
+ * Entry (start.S): EL1, MMU and caches off, so every access is to device memory (build.sh: no SIMD,
+ * strict alignment). What it says goes to the panel (S-Boot leaves its framebuffer scanned out) and to
+ * a log zone in DRAM that a reboot keeps ([sboot] log_loader).
+ *
+ * The board's values are constants from tools/boards.py (build.sh writes sboot_board.h).
+ */
+#include <stdint.h>
+#include "sboot_board.h"
+#include "font8x16.h"
+
+#define KERNEL_VIRT_BASE    0xfffffff004000000ULL       /* boot_args.virtBase: as mtkloader.c */
+#define PAGE_SIZE           0x4000ULL                   /* what the kernel's pages may be */
+#define BOOT_LINE_LENGTH    608
+#define PAYLOAD_MAGIC       0x50554e58u                 /* "XNUP" */
+#define MH_MAGIC_64         0xfeedfacfu
+#define LC_SEGMENT_64       0x19
+#define LC_UNIXTHREAD       0x5
+#define FDT_MAGIC           0xd00dfeedu
+
+uint64_t sboot_boot_args;               /* start.S passes it to the kernel */
+
+/* ---- memory, device memory: aligned words where it can, bytes where it must ---- */
+
+static void copy(uint64_t dst, uint64_t src, uint64_t n)
+{
+	if (!((dst | src) & 7)) {
+		for (; n >= 8; n -= 8, dst += 8, src += 8) {
+			*(volatile uint64_t *)dst = *(volatile uint64_t *)src;
+		}
+	}
+	for (; n; n--, dst++, src++) {
+		*(volatile uint8_t *)dst = *(volatile uint8_t *)src;
+	}
+}
+
+static void zero(uint64_t dst, uint64_t n)
+{
+	for (; n && (dst & 7); n--, dst++) {
+		*(volatile uint8_t *)dst = 0;
+	}
+	for (; n >= 8; n -= 8, dst += 8) {
+		*(volatile uint64_t *)dst = 0;
+	}
+	for (; n; n--, dst++) {
+		*(volatile uint8_t *)dst = 0;
+	}
+}
+
+static uint32_t rd32(uint64_t a)
+{
+	return *(volatile uint32_t *)a;
+}
+
+static uint32_t be32(uint64_t a)
+{
+	const volatile uint8_t *p = (const volatile uint8_t *)a;
+
+	return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+
+static uint64_t rd64(uint64_t a)
+{
+	return (uint64_t)rd32(a) | (uint64_t)rd32(a + 4) << 32;
+}
+
+/* ---- what it says: the panel (two pixels a font pixel) and the log zone ---- */
+
+struct log_zone {
+	uint32_t sig, start, size;
+	uint8_t data[];
+};
+#define LOG_SIG             0x43474244u                 /* "DBGC", as the older XCover5 loader had it */
+
+static uint32_t cx, cy, fg = 0xffffffffu;
+static uint32_t log_len;
+
+static void px(uint32_t x, uint32_t y, uint32_t c)
+{
+	*(volatile uint32_t *)(SBOOT_FB_BASE + (uint64_t)y * SBOOT_FB_PITCH + x * 4ull) = c;
+}
+
+static void fill(uint32_t x0, uint32_t y0, uint32_t w, uint32_t h, uint32_t c)
+{
+	for (uint32_t y = y0; y < y0 + h && y < SBOOT_FB_HEIGHT; y++) {
+		for (uint32_t x = x0; x < x0 + w && x < SBOOT_FB_WIDTH; x++) {
+			px(x, y, c);
+		}
+	}
+}
+
+static void newline(void)
+{
+	cx = 0;
+	cy += 32;
+	if (cy + 32 > SBOOT_FB_HEIGHT) {
+		cy = 16;
+	}
+	fill(0, cy, SBOOT_FB_WIDTH, 32, 0xff000000u);
+}
+
+static void putc_(char c)
+{
+	volatile struct log_zone *z = (volatile struct log_zone *)SBOOT_LOG_LOADER;
+
+	if (log_len < SBOOT_LOG_SIZE - 12) {
+		z->data[log_len++] = (uint8_t)c;
+		z->size = log_len;
+	}
+	if (c == '\n') {
+		newline();
+		return;
+	}
+	if ((unsigned char)c < 0x20 || (unsigned char)c > 0x7e) {
+		c = '?';
+	}
+	if (cx + 16 > SBOOT_FB_WIDTH) {
+		newline();
+	}
+	const unsigned char *g = font8x16[(unsigned char)c - 0x20];
+	for (uint32_t row = 0; row < 32; row++) {
+		for (uint32_t col = 0; col < 16; col++) {
+			px(cx + col, cy + row, (g[row / 2] & (0x80 >> (col / 2))) ? fg : 0xff000000u);
+		}
+	}
+	cx += 16;
+}
+
+static void out(const char *s)
+{
+	while (*s) {
+		putc_(*s++);
+	}
+}
+
+static void hex(uint64_t v)
+{
+	char b[19];
+	int n = 0;
+
+	b[n++] = '0';
+	b[n++] = 'x';
+	for (int shift = 60; shift >= 0; shift -= 4) {
+		unsigned d = (unsigned)(v >> shift) & 15;
+		if (d || n > 2 || shift == 0) {
+			b[n++] = (char)(d < 10 ? '0' + d : 'a' + d - 10);
+		}
+	}
+	b[n] = 0;
+	out(b);
+}
+
+static void kv(const char *k, uint64_t v)
+{
+	out(k);
+	out(" ");
+	hex(v);
+	out(" ");
+}
+
+static uint64_t fail(const char *why)
+{
+	fg = 0xffff4040u;
+	out("\nSTOP: ");
+	out(why);
+	out("\nPower + volume down for 7 s restarts.\n");
+	return 0;
+}
+
+/* ---- S-Boot's device tree: /chosen's linux,initrd-start and -end ---- */
+
+static int fdt_chosen(uint64_t fdt, const char *want, uint64_t *value)
+{
+	uint64_t structs, strings;
+	int depth = 0, in_chosen = 0;
+
+	if (be32(fdt) != FDT_MAGIC) {
+		return 0;
+	}
+	structs = fdt + be32(fdt + 8);
+	strings = fdt + be32(fdt + 12);
+	for (uint64_t p = structs;;) {
+		uint32_t token = be32(p);
+
+		p += 4;
+		if (token == 1) {                       /* FDT_BEGIN_NODE */
+			const volatile char *name = (const volatile char *)p;
+			uint32_t n = 0;
+
+			while (name[n]) {
+				n++;
+			}
+			depth++;
+			in_chosen = depth == 2 && n == 6 && name[0] == 'c' && name[1] == 'h' && name[2] == 'o' &&
+			    name[3] == 's' && name[4] == 'e' && name[5] == 'n';
+			p += (n + 4) & ~3u;
+		} else if (token == 2) {                /* FDT_END_NODE */
+			depth--;
+			in_chosen = 0;
+		} else if (token == 3) {                /* FDT_PROP */
+			uint32_t len = be32(p), off = be32(p + 4);
+			const volatile char *name = (const volatile char *)(strings + off);
+			int same = in_chosen;
+
+			for (uint32_t i = 0; same; i++) {
+				if (name[i] != want[i]) {
+					same = 0;
+				} else if (!want[i]) {
+					break;
+				}
+			}
+			if (same && (len == 4 || len == 8)) {
+				*value = len == 4 ? be32(p + 8) : (uint64_t)be32(p + 8) << 32 | be32(p + 12);
+				return 1;
+			}
+			p += 8 + ((len + 3) & ~3u);
+		} else if (token == 4) {                /* FDT_NOP */
+		} else {
+			return 0;                       /* FDT_END, or not a tree */
+		}
+	}
+}
+
+/* ---- the payload: entries of loader/mkpayload.py ---- */
+
+struct entry {
+	uint64_t data, size;
+};
+
+static int payload_find(uint64_t base, uint64_t length, const char *name, struct entry *e)
+{
+	uint64_t end, p;
+
+	if (length < 8 || rd32(base) != PAYLOAD_MAGIC) {
+		return 0;
+	}
+	end = base + 8 + rd32(base + 4);
+	if (end > base + length) {
+		end = base + length;
+	}
+	for (p = base + 8; p + 24 <= end;) {
+		const volatile char *n = (const volatile char *)p;
+		uint64_t size = rd32(p + 16);
+		int same = 1;
+
+		if (!n[0]) {
+			break;
+		}
+		for (int i = 0; i < 16; i++) {
+			if (n[i] != name[i]) {
+				same = 0;
+				break;
+			}
+			if (!name[i]) {
+				break;
+			}
+		}
+		if (size > end - p - 24) {
+			return 0;
+		}
+		if (same) {
+			e->data = p + 24;
+			e->size = size;
+			return 1;
+		}
+		p += 24 + ((size + 15) & ~15ull);
+	}
+	return 0;
+}
+
+/* ---- boot_args (pexpert/pexpert/arm64/boot.h, revision 2) ---- */
+
+struct boot_video {
+	uint64_t v_baseAddr, v_display, v_rowBytes, v_width, v_height, v_depth;
+};
+struct boot_args {
+	uint16_t revision, version;
+	uint64_t virtBase, physBase, memSize, topOfKernelData;
+	struct boot_video video;
+	uint32_t machineType;
+	uint64_t deviceTreeP;
+	uint32_t deviceTreeLength;
+	char commandLine[BOOT_LINE_LENGTH];
+	uint64_t bootFlags, memSizeActual;
+};
+_Static_assert(__builtin_offsetof(struct boot_args, video) == 40, "boot_args");
+_Static_assert(__builtin_offsetof(struct boot_args, deviceTreeP) == 96, "boot_args");
+_Static_assert(__builtin_offsetof(struct boot_args, commandLine) == 108, "boot_args");
+_Static_assert(__builtin_offsetof(struct boot_args, bootFlags) == 720, "boot_args");
+
+static uint64_t pa_of(uint64_t va)
+{
+	return SBOOT_XNU_BASE + (va - KERNEL_VIRT_BASE);
+}
+
+uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
+{
+	volatile struct log_zone *z = (volatile struct log_zone *)SBOOT_LOG_LOADER;
+	uint64_t rd_start, rd_end, length, vm_hi = 0, entry_va = 0, dt_pa, ba_pa;
+	struct entry kernel, adt, cmdline;
+	int verbose = 0;
+
+	z->sig = LOG_SIG;
+	z->start = 0;
+	z->size = 0;
+	fill(0, 0, SBOOT_FB_WIDTH, SBOOT_FB_HEIGHT, 0xff000000u);
+	fill(0, 0, SBOOT_FB_WIDTH, 8, 0xff00a0ffu);
+	cy = 16;
+	fg = 0xffffff00u;
+	out("hakios sboot loader: " SBOOT_BOARD_NAME "\n");
+	fg = 0xffffffffu;
+	kv("EL", el);
+	kv("SCTLR", sctlr);
+	kv("DT", fdt);
+	out("\n");
+	if (el != 1) {
+		return fail("not started at EL1");
+	}
+	if (!fdt_chosen(fdt, "linux,initrd-start", &rd_start) || !fdt_chosen(fdt, "linux,initrd-end", &rd_end)) {
+		return fail("S-Boot's device tree has no initrd");
+	}
+	kv("ramdisk", rd_start);
+	kv("to", rd_end);
+	out("\n");
+	if (rd_start < SBOOT_INITRD_LOW || rd_end > SBOOT_INITRD_HIGH || rd_end <= rd_start) {
+		return fail("the ramdisk is not where S-Boot puts it");
+	}
+	length = rd_end - rd_start;
+	if (!payload_find(rd_start, length, "kernel", &kernel) || !payload_find(rd_start, length, "adt", &adt)) {
+		return fail("the ramdisk is no XNUP payload with a kernel and an adt");
+	}
+	kv("kernel", kernel.size);
+	kv("adt", adt.size);
+	out("\n");
+	if (kernel.size < 32 || rd32(kernel.data) != MH_MAGIC_64) {
+		return fail("the kernel is not a 64-bit Mach-O");
+	}
+
+	/* the previous system's data is in this RAM; the kernel takes it as clean */
+	out("zeroing the kernel's RAM ...");
+	zero(SBOOT_XNU_BASE, SBOOT_XNU_SIZE);
+	out(" done\n");
+
+	uint32_t ncmds = rd32(kernel.data + 16);
+	uint64_t lc = kernel.data + 32;
+	for (uint32_t i = 0; i < ncmds; i++) {
+		uint32_t cmd = rd32(lc), size = rd32(lc + 4);
+
+		if (size < 8 || lc + size > kernel.data + kernel.size) {
+			return fail("the kernel's load commands run past its end");
+		}
+		if (cmd == LC_SEGMENT_64) {
+			uint64_t vmaddr = rd64(lc + 24), vmsize = rd64(lc + 32), fileoff = rd64(lc + 40), filesize = rd64(lc + 48);
+
+			if (vmsize != 0) {
+				if (vmaddr < KERNEL_VIRT_BASE || vmaddr - KERNEL_VIRT_BASE + vmsize > SBOOT_XNU_SIZE ||
+				    filesize > vmsize || fileoff + filesize > kernel.size) {
+					return fail("a segment of the kernel does not fit");
+				}
+				copy(pa_of(vmaddr), kernel.data + fileoff, filesize);
+				if (vmaddr + vmsize > vm_hi) {
+					vm_hi = vmaddr + vmsize;
+				}
+			}
+		} else if (cmd == LC_UNIXTHREAD) {
+			entry_va = rd64(lc + 16 + 32 * 8);      /* the thread state's pc */
+		}
+		lc += size;
+	}
+	if (entry_va < KERNEL_VIRT_BASE || entry_va >= vm_hi) {
+		return fail("no entry point in the kernel");
+	}
+
+	dt_pa = (pa_of(vm_hi) + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
+	ba_pa = (dt_pa + adt.size + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
+	if (ba_pa + PAGE_SIZE > SBOOT_XNU_BASE + SBOOT_XNU_SIZE) {
+		return fail("no room for the device tree");
+	}
+	copy(dt_pa, adt.data, adt.size);
+
+	volatile struct boot_args *ba = (volatile struct boot_args *)ba_pa;
+	ba->revision = 2;
+	ba->version = 2;
+	ba->virtBase = KERNEL_VIRT_BASE;
+	ba->physBase = SBOOT_XNU_BASE;
+	ba->memSize = SBOOT_XNU_SIZE;
+	ba->memSizeActual = SBOOT_XNU_SIZE;
+	ba->topOfKernelData = ba_pa + PAGE_SIZE;
+	ba->deviceTreeP = KERNEL_VIRT_BASE + (dt_pa - SBOOT_XNU_BASE);
+	ba->deviceTreeLength = (uint32_t)adt.size;
+	if (payload_find(rd_start, length, "cmdline", &cmdline)) {
+		const volatile char *c = (const volatile char *)cmdline.data;
+
+		for (uint64_t i = 0; i < cmdline.size && i < BOOT_LINE_LENGTH - 1 && c[i]; i++) {
+			ba->commandLine[i] = c[i];
+			if (c[i] == '-' && c[i + 1] == 'v' && (i == 0 || c[i - 1] == ' ') && (c[i + 2] == ' ' || !c[i + 2])) {
+				verbose = 1;
+			}
+		}
+	}
+	ba->video.v_baseAddr = SBOOT_FB_BASE;
+	ba->video.v_display = verbose ? 0 : 1;          /* 0: the kernel's text console; 1: the system draws */
+	ba->video.v_rowBytes = SBOOT_FB_PITCH;
+	ba->video.v_width = SBOOT_FB_WIDTH;
+	ba->video.v_height = SBOOT_FB_HEIGHT;
+	ba->video.v_depth = 32;
+	sboot_boot_args = ba_pa;
+
+	kv("entry", pa_of(entry_va));
+	kv("dt", dt_pa);
+	kv("boot_args", ba_pa);
+	out("\nboot-args: ");
+	for (int i = 0; i < BOOT_LINE_LENGTH && ba->commandLine[i]; i++) {
+		putc_(ba->commandLine[i]);
+	}
+	fg = 0xff40ff40u;
+	out("\nstarting the kernel\n");
+	return pa_of(entry_va);
+}
+
+void sboot_exception(uint64_t slot)
+{
+	uint64_t esr, elr, far;
+
+	__asm__ volatile("mrs %0, esr_el1" : "=r"(esr));
+	__asm__ volatile("mrs %0, elr_el1" : "=r"(elr));
+	__asm__ volatile("mrs %0, far_el1" : "=r"(far));
+	fg = 0xffff4040u;
+	out("\nLOADER EXCEPTION ");
+	kv("slot", slot);
+	kv("ESR", esr);
+	kv("ELR", elr);
+	kv("FAR", far);
+	for (;;) {
+		__asm__ volatile("wfe");
+	}
+}
+
+/* (the compiler may call these for structure copies) */
+void *memset(void *d, int c, unsigned long n)
+{
+	volatile unsigned char *q = d;
+
+	while (n--) {
+		*q++ = (unsigned char)c;
+	}
+	return d;
+}
+
+void *memcpy(void *d, const void *s, unsigned long n)
+{
+	volatile unsigned char *q = d;
+	const volatile unsigned char *r = s;
+
+	while (n--) {
+		*q++ = *r++;
+	}
+	return d;
+}

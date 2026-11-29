@@ -26,6 +26,8 @@ initrd_high = 0xbff80000            # ... below el3mon_reserve
 system_partition = "USERDATA"       # the system's root, written with Odin (userdata.img)
 wifi_shmem = 0x880000000            # WLBT's shared memory: outside XNU's range
 wifi_shmem_size = 0xc00000
+panic_log = 0xb0200000              # the kernel's panic log ("pram"), in the low bank S-Boot leaves alone
+panic_log_size = 0x80000
 
 # S-Boot's framebuffer (reserved-memory bootloader_fb, fb_handover), XRGB8888, DECON in video mode.
 [display]

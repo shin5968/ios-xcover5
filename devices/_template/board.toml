@@ -53,6 +53,8 @@ features = []
 # system_partition = "USERDATA"     # the GPT partition with the system image
 # wifi_shmem = 0x880000000          # memory a radio's firmware owns, outside the kernel's
 # wifi_shmem_size = 0xc00000
+# panic_log = 0xb0200000            # the kernel's panic log (the tree's "pram"), outside its RAM, kept over a reboot
+# panic_log_size = 0x80000
 
 # Android's ramoops zones: the only way a log leaves the phone.
 # [ramoops]
