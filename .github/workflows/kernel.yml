@@ -1,0 +1,76 @@
+# The kernel itself, built on a macOS runner (check.yml only assembles it): kernel/assemble.sh,
+# kernel/deps/setup.sh and kernel/build.sh as docs/building.md runs them, with the device packages
+# of this checkout (devices/xcover5) in the board table. The result is the artifact `kernel`.
+name: kernel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [xcover5-helio]
+    paths:
+      - "kernel/**"
+      - "soc/**"
+      - "devices/**"
+      - "tools/boards.py"
+      - ".github/workflows/kernel.yml"
+
+concurrency:
+  group: kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      THEOS: ${{ github.workspace }}/../theos
+      XNU_SRC: ${{ github.workspace }}/../xnu-8796-hakios
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: The SDK (theos/sdks, iPhoneOS16.5.sdk only)
+        run: |
+          mkdir -p "$THEOS"
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks "$THEOS/sdks"
+          git -C "$THEOS/sdks" sparse-checkout set iPhoneOS16.5.sdk
+          ls "$THEOS/sdks/iPhoneOS16.5.sdk/usr/include" | head -3
+
+      - name: Host tools
+        run: |
+          xcode-select -p
+          clang --version | head -1
+          for t in flex bison m4 python3 xcrun; do command -v $t || true; done
+
+      - name: Assemble
+        run: kernel/assemble.sh "$XNU_SRC"
+
+      - name: Dependencies
+        run: kernel/deps/setup.sh
+
+      - name: Build
+        run: |
+          set +e
+          kernel/build.sh -j"$(sysctl -n hw.ncpu)" -k > build.log 2>&1
+          code=$?
+          set -e
+          grep -nE "error:|Error [0-9]" build.log | grep -v lldbmacros | head -60 || true
+          tail -30 build.log
+          out=$(ls "$XNU_SRC"/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837 2>/dev/null || true)
+          echo "make exit $code, kernel: ${out:-none}"
+          [ -n "$out" ]
+          mkdir -p out
+          cp "$out" out/
+          [ -d "$out.dSYM" ] || true
+          shasum -a 256 out/* | tee out/SHA256
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel
+          path: |
+            out/
+            build.log
+          if-no-files-found: warn
