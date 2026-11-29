@@ -34,7 +34,7 @@
 | GPU | `XC5GPU.cpp`(Panfrost식 커널 반쪽) | mtk-helio `HakiosMali.cpp`는 `mtk_mali_*` 함수(작업 제출·MMU·BO)로 `mtk_mali.c`를 부름 → `exynos_mali.c`가 같은 함수들을 제공(작업·MMU는 `mtk_mali.c`에서, 전원은 XC5GPU의 G3D 순서에서) | 할 일 |
 | Metal | y2sios의 Metal 드라이버(드롭 존) | mtk-helio `userland/src/metal`, `tools/mesa` | 할 일 |
 | Wi-Fi | `xc5_scsc.c` + A50 `hakios.*`(sta/apple80211/net/wpa) | `xc5_scsc.c`를 mtk-helio의 `hakios_sta.c`/`hakios_apple80211.c`/`hakios_net.c`/`hakios_wpa.c` 위로(같은 계열 코드). 기능 `wifi-scsc` | 할 일 (큼) |
-| 사용자 영역 | 기준 폰의 16.7.16(20H392) 루트를 USERDATA에, 라이브러리는 CACHE 드롭 존 | mtk-helio `system/fetch.sh` + `userland/build.sh`(20F66, 16.5). **어느 빌드로 갈지 사용자 결정** | 결정 필요 |
+| 사용자 영역 | 기준 폰의 16.7.16(20H392) 루트를 USERDATA에, 라이브러리는 CACHE 드롭 존 | **16.7.16(20H392) 유지(사용자 결정, 2026-11-29)**. mtk-helio `system/fetch.sh`/`userland/build.sh`는 20F66(16.5)에 맞춰져 있으므로 빌드 번호·주입 라이브러리를 20H392로 맞춰야 함 | 할 일 |
 | 빌드 | GitHub Actions macos-15가 옛 패치로 커널 빌드 | mtk-helio CI는 `make check`와 `kernel/verify.sh`만(커널은 안 빌드) → macOS 러너에서 `kernel/assemble.sh` + `deps/setup.sh` + `build.sh` 워크플로 추가 | 할 일 |
 
 ## 단계 (각 단계는 폰에서 확인한 뒤 다음으로)
@@ -59,6 +59,6 @@
 
 ## 다음 행동
 
-- GitHub 저장소 결정(사용자): 새 공개 저장소에 push해야 CI로 커널을 빌드할 수 있음.
+- 저장소: 옛 트리와 같은 공개 저장소 `shin5968/ios-xcover5`의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
 - 1단계: macOS CI 워크플로(`kernel/assemble.sh`, `kernel/deps/setup.sh`, `kernel/build.sh -j8 -k`; docs/building.md).
 - 2단계: `gic_v2_irq.c`, `loader/sboot/`(옛 `shim/xcover5` + `mkadt_xcover5.py`를 옮기고 ADT를 mtk 로더와 맞춤).
