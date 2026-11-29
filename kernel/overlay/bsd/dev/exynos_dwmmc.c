@@ -260,6 +260,36 @@ name_is(const uint8_t *utf16, const char *name)
 	return utf16[2 * k] == 0 && utf16[2 * k + 1] == 0;
 }
 
+/*
+ * As long as the APFS containers at the partition's start, back to back, when there are any: what the
+ * system image is (tools/sboot/mkuserdata.py writes it there), as mtk_emmc.c measures it. The rest of the
+ * partition is whatever was on it before.
+ */
+static void
+measure_apfs(void)
+{
+	const uint32_t *w = (const uint32_t *)buffer;
+	uint64_t at = 0, n;
+
+	while (at < part_blocks * 512) {
+		uint32_t bs;
+
+		if (transfer_retrying(part_lba + at / 512, 1, false) != 0 || w[8] != 0x4253584eu) {        /* "NXSB" */
+			break;
+		}
+		bs = w[9];
+		memcpy(&n, (const uint8_t *)buffer + 40, 8);
+		if (bs < 512 || bs > 65536 || n == 0 || n * bs > part_blocks * 512 - at) {
+			break;
+		}
+		at += n * bs;
+	}
+	if (at != 0) {
+		printf("emmc: %llu MB of APFS containers at the start of %s\n", at >> 20, EMMC_PART);
+		part_blocks = at / 512;
+	}
+}
+
 static bool
 find_partition(void)
 {
@@ -291,6 +321,7 @@ find_partition(void)
 		}
 		part_lba = first;
 		part_blocks = last - first + 1;
+		measure_apfs();
 		return true;
 	}
 	printf("emmc: no %s partition\n", EMMC_PART);

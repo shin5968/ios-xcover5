@@ -8,9 +8,12 @@ Odin wants the sparse format for a big partition (the older XCover5 tree's exper
 img2simg's output, and refuses a raw image). Blocks of zeros become FILL chunks, which the phone
 writes as zeros: nothing of what was on the partition before is left inside the image's range.
 Writing this erases the partition: everything on it is gone.
+
+The image is read a piece at a time and the sparse file is written next to OUT.tar first (a few
+GB are not held in memory).
 """
 import argparse
-import io
+import os
 import struct
 import tarfile
 import time
@@ -19,26 +22,42 @@ from pathlib import Path
 BLK = 4096
 MAGIC = 0xed26ff3a
 RAW, FILL = 0xcac1, 0xcac2
+RUN_MOST = 0x8000                       # blocks a chunk (128 MB)
 
 
-def sparse(data):
-    blocks = (len(data) + BLK - 1) // BLK
-    data = data + bytes(blocks * BLK - len(data))
+def write_sparse(src, dst):
+    size = os.path.getsize(src)
+    blocks = (size + BLK - 1) // BLK
     zero = bytes(BLK)
-    chunks = []
-    i = 0
-    while i < blocks:
-        is_zero = data[i * BLK:(i + 1) * BLK] == zero
-        j = i + 1
-        while j < blocks and (data[j * BLK:(j + 1) * BLK] == zero) == is_zero and j - i < 0x20000:
-            j += 1
-        if is_zero:
-            chunks.append(struct.pack('<HHII', FILL, 0, j - i, 12 + 4) + struct.pack('<I', 0))
-        else:
-            chunks.append(struct.pack('<HHII', RAW, 0, j - i, 12 + (j - i) * BLK) + data[i * BLK:j * BLK])
-        i = j
-    header = struct.pack('<IHHHHIIII', MAGIC, 1, 0, 28, 12, BLK, blocks, len(chunks), 0)
-    return header + b''.join(chunks)
+    chunks = 0
+    with open(src, 'rb') as f, open(dst, 'wb') as out:
+        out.write(bytes(28))            # the header, written at the end
+        run_zero, run = None, []
+
+        def flush():
+            nonlocal chunks, run
+            if not run:
+                return
+            if run_zero:
+                out.write(struct.pack('<HHII', FILL, 0, len(run), 16) + struct.pack('<I', 0))
+            else:
+                out.write(struct.pack('<HHII', RAW, 0, len(run), 12 + len(run) * BLK))
+                out.write(b''.join(run))
+            chunks += 1
+            run = []
+
+        for _ in range(blocks):
+            b = f.read(BLK)
+            b = b + bytes(BLK - len(b))
+            is_zero = b == zero
+            if run and (is_zero != run_zero or len(run) == RUN_MOST):
+                flush()
+            run_zero = is_zero
+            run.append(b if not is_zero else b'')
+        flush()
+        out.seek(0)
+        out.write(struct.pack('<IHHHHIIII', MAGIC, 1, 0, 28, 12, BLK, blocks, chunks, 0))
+    return size, blocks, chunks
 
 
 def main():
@@ -47,15 +66,19 @@ def main():
     ap.add_argument('out', type=Path)
     ap.add_argument('--name', default='userdata.img')
     a = ap.parse_args()
-    raw = a.image.read_bytes()
-    img = sparse(raw)
+    sparse = a.out.with_name(a.out.name + '.sparse')
+    size, blocks, chunks = write_sparse(a.image, sparse)
     with tarfile.open(a.out, 'w', format=tarfile.USTAR_FORMAT) as t:
-        info = tarfile.TarInfo(a.name)
-        info.size = len(img)
+        info = t.gettarinfo(str(sparse), arcname=a.name)
         info.mtime = int(time.time())
         info.mode = 0o644
-        t.addfile(info, fileobj=io.BytesIO(img))
-    print(f'{a.out}: {a.name}, {len(raw) >> 20} MB image as {len(img) >> 20} MB sparse')
+        info.uid = info.gid = 0
+        info.uname = info.gname = ''
+        with open(sparse, 'rb') as f:
+            t.addfile(info, fileobj=f)
+    sparse_size = os.path.getsize(sparse)
+    sparse.unlink()
+    print(f'{a.out}: {a.name}, {size >> 20} MB image ({blocks} blocks) as {sparse_size >> 20} MB sparse, {chunks} chunks')
 
 
 if __name__ == '__main__':
