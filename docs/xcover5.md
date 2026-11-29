@@ -124,6 +124,11 @@
   0x10000-0x10300), 이 커널에서 첫 SMP(GICv2 SGI, PSCI). `build/images/xc5-helio-boot5v.tar`(SHA256 `7fe97fdd...0334036`).
   - 로그를 못 보는 문제는 남음: 화면을 시스템이 가져가면 커널 줄이 안 보임 → 로그 보관(log_kernel 영역 + 로더 뷰어)이 곧 필요.
 
+- **boot5v 결과(사진): `GenericARMCPU: cpu 0~3 (phys id 0x0~0x300) registered`만, `mcache: 8 CPU(s)`, `skip attaching fsw to lo0`에서 멈춤.**
+  원인: XNU `ml_get_cpu_number()`가 `phys_id &= MPIDR_AFF1_MASK | MPIDR_AFF0_MASK` → 두 번째 클러스터(0x10000~, Aff2=1)가 cpu0과 같아
+  보여 등록 안 됨, 커널은 8개를 기다림. 옛 트리는 Aff2를 Aff0에 접었음(0125). 우선 **boot6v: `cpus=4`**(첫 클러스터, mtk-helio와 같은 수)
+  `fbscale=2 -v`, `build/images/xc5-helio-boot6v.tar`(SHA256 `1e3839bc...cc4af95`). 8코어는 나중 과제(MPIDR→코어 번호, start.s의 코어 찾기, PSCI).
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
