@@ -159,6 +159,8 @@ def build(board_name, cpus=None, seed=None, ramdisk1=False):
     w.u32('display-scale', 2)
     w.u32('display-rotation', 0)
     w.s('psci-method', platform['psci'])
+    if 'smp_trampoline' in sboot:
+        w.u64('psci-entry-trampoline', sboot['smp_trampoline'])
     w.u64('unique-chip-id', 0x000052445730001)
     w.u32('chip-id', 0x8015)
     w.u32('board-id', 0x06)

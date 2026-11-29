@@ -161,6 +161,47 @@ psci_smp_clean_segment(const char *name)
  * joined the scheduler, and says what became of it if it has not: on a phone the log is all
  * there is to go by.
  */
+/*
+ * A page of low DRAM for a firmware that keeps CPU_ON's entry in 32 bits (Samsung's EL3 on the Exynos
+ * phones, devices/xcover5: the kernel is above 4 GB there): /chosen/psci-entry-trampoline, its physical
+ * address. The new core starts there and jumps to the real entry: ldr x1, #8; br x1; .quad entry.
+ * 0: none, the entry is given as it is.
+ */
+static uint64_t
+psci_smp_trampoline(uint64_t entry)
+{
+	static vm_offset_t page;
+	static uint64_t phys;
+	volatile uint32_t *t;
+
+	if (phys == 0) {
+		DTEntry chosen;
+		void const *prop;
+		unsigned int size;
+
+		if (SecureDTLookupEntry(NULL, "/chosen", &chosen) != kSuccess ||
+		    SecureDTGetProperty(chosen, "psci-entry-trampoline", &prop, &size) != kSuccess ||
+		    size != sizeof(uint64_t) || *(uint64_t const *)prop == 0) {
+			return entry;
+		}
+		phys = *(uint64_t const *)prop;
+		page = ml_io_map(phys, PAGE_SIZE);
+		if (page == 0) {
+			phys = 0;
+			return entry;
+		}
+		printf("psci: cores start through a trampoline at 0x%llx (the firmware keeps 32 bits of the entry 0x%llx)\n",
+		    phys, entry);
+	}
+	t = (volatile uint32_t *)page;
+	t[0] = 0x58000041u;                     /* ldr x1, #8 */
+	t[1] = 0xd61f0020u;                     /* br  x1 */
+	t[2] = (uint32_t)entry;
+	t[3] = (uint32_t)(entry >> 32);
+	__builtin_arm_dsb(DSB_SY);
+	return phys;
+}
+
 kern_return_t
 psci_smp_start_cpu(int cpu)
 {
@@ -191,7 +232,7 @@ psci_smp_start_cpu(int cpu)
 	__builtin_arm_dsb(DSB_SY);
 
 	os_atomic_store(&psci_smp_cpu_stage[cpu], PSCI_SMP_CPU_ASKED, release);
-	status = psci_call(PSCI_CPU_ON, phys_id, entry, 0);
+	status = psci_call(PSCI_CPU_ON, phys_id, psci_smp_trampoline(entry), 0);
 	if (status != 0) {
 		os_atomic_store(&psci_smp_cpu_stage[cpu], 0, release);
 		printf("psci: cpu %d (MPIDR 0x%x) was not started: the firmware answers %lld (%s)\n",

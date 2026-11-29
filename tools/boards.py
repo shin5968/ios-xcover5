@@ -95,7 +95,7 @@ BOARD_SCHEMA = {
               'log_loader': (A, True), 'log_kernel': (A, True), 'log_size': (X, True), 'entry_marker': (A, True),
               'initrd_low': (A, True), 'initrd_high': (A, True), 'system_partition': (S, True),
               'wifi_shmem': (A, False), 'wifi_shmem_size': (X, False), 'panic_log': (A, False),
-              'panic_log_size': (X, False)},
+              'panic_log_size': (X, False), 'smp_trampoline': (A, False)},
     'boot': {'android_device': (S, False), 'cpus': (D, False), 'bootargs': (LIST, False), 'seconds': (D, False)},
 }
 
