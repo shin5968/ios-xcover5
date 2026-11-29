@@ -21,10 +21,10 @@
 | --- | --- | --- | --- |
 | 보드 기술 | 상수가 코드 곳곳 | `soc/exynos850.toml`, `devices/xcover5/` | **완료**(boards.py check 통과) |
 | 보드 스키마 | - | `tools/boards.py`: GICv2(`gic_cpu`, `gic_version`), `mpidr` 목록, Exynos 블록, `[sboot]`, XCover5 기능 7개 | **완료** |
-| 로더 | `shim/xcover5/`(start.S, loader.c), `tools/mkadt_xcover5.py`, `tools/mkpayload.py`, `tools/xcover5/mkboot.py`, `make-boot.sh` | `loader/sboot/`로 옮길 것. ADT에 `/chosen/darwin-board = "xcover5"`, mtk 로더가 넣는 것(`nvram-proxy-data`, `memory-map`의 RAM 디스크, `cpus`의 reg = mpidr) 추가 | 할 일 |
-| 인터럽트 | GIC-400(옛 패치 안) | mtk-helio는 `gic_v3_irq.c`뿐 → `osfmk/arm64/gic_v2_irq.c` 새로 + `0002-platform-arm64.patch`에 `GENERIC_GIC_V2_IRQ` | 할 일 (첫 부팅의 관문) |
+| 로더 | `shim/xcover5/`(start.S, loader.c), `tools/mkadt_xcover5.py`, `tools/mkpayload.py`, `tools/xcover5/mkboot.py`, `make-boot.sh` | `loader/sboot/`(start.S, sboot.c, build.sh: 새로 씀, MIT) + mtk-helio `loader/mkpayload.py`(XNUP) + `tools/sboot/mkadt.py`(mtkloader의 build_device_tree를 보드 TOML로) + `tools/sboot/mkboot.py`(옛 트리의 것, 같은 작성자) + `tools/sboot/mkimage.sh` | **완료, 폰 시험 전** |
+| 인터럽트 | GIC-400(옛 패치 안) | `osfmk/arm64/gic_v2_irq.c`(새로), `gic_v3_irq.c`의 함수들이 ADT `/arm-io/gic`의 `gic-version = 2`면 v2로 넘김. 코어는 GICv2 인터페이스 비트(banked ITARGETSR0)로 | **완료, 폰 시험 전** |
 | CPU | PSCI, 8코어(MPIDR 0x0-0x300, 0x10000-0x10300) | `psci_smp.c` + ADT `cpus`의 reg | 확인 필요 |
-| 타이머 | 26 MHz, DT는 `use-physical-timer` | mtk-helio는 가상 타이머(PPI 27) 가정. 옛 트리에서 무엇을 썼는지 확인 | 확인 필요 |
+| 타이머 | 26 MHz, 물리 타이머 INTID 30(S8에서 가상 타이머는 보조 코어마다 CNTVOFF가 달라 못 씀) | 부팅 인자 `phys_timer=1`: `machine_routines.c`가 CNTPCT/CNTP_*, 사용자 영역 타임베이스는 NONE(커널에 물음), GICv2는 PPI 30 | **완료, 폰 시험 전** |
 | 화면 | `SweetFramebuffer.cpp`(S-Boot fb 0xfa000000, 720x1480, 기준 폰 크기로 축소) | `MiniIOMobileFramebuffer.cpp`(boot_args video의 선형 fb, `fbscale`/`fbfit`) | 할 일 (DECON 비디오 모드 = 그냥 쓰면 됨) |
 | eMMC | `a5xelte_emmc.c`(DWMMC PIO, DMA는 `xc5dma=1`) + CACHE 읽기 | `bsd/dev/exynos_dwmmc.c`, 기능 `emmc-dwmmc`, `mtk_emmc.c`의 블록 장치 쪽을 본뜸 | 할 일 |
 | 터치 | `a5xelte_touch.c` XCOVER5 부분(NT36525, SPI 폴링) + 로더의 펌웨어 업로드 | `bsd/dev/exynos_nt36525.c` → `/dev/hakios-touch`(`hakios_input.c`의 `touch_post`), 로더 쪽은 `loader/sboot/` | 할 일 |
@@ -61,7 +61,17 @@
   SHA256 `ef1dce7e...ddf1cd3`. 안에 `Samsung Galaxy XCover5`/`exynos850` 보드 테이블, `exynos_s2mu106.o`, `HakiosBattery` 있음 확인.
   받기(원격 `xc5` 저장소에서): `gh run download ID -n kernel -D out`. 아직 이걸 부팅할 로더가 없음(2단계).
 
+- 2026-11-29: **2단계 첫 시험 이미지**. 커널 CI 46249653507(GICv2, `phys_timer`, `mtk_uart=0`, 로더·ADT·페이로드 포함).
+  - mtk-helio 함정: 모든 kprintf 글자마다 MediaTek UART(0x11002000)를 읽고 씀 → `mtk_uart=0`으로 끔(GenericARMPE.cpp).
+  - ADT의 GIC `reg`는 절대 주소(커널은 0x01000000 이상을 주소로 봄).
+  - 이미지: `build/images/xc5-helio-boot1.tar`(BOOT만, 기준 `../boot_phone.img`, SHA256 `ef1a4b79...86679f5`),
+    인자 `-v debug=0x8 keepsyms=1 cpus=1 phys_timer=1 mtk_uart=0 wdt=-1`. 루트 드라이버가 아직 없으니 기대 최대치는
+    "root device를 기다림"까지. 볼 것: 로더 화면(파란 줄, `hakios sboot loader: xcover5`, `EL 0x1`, ramdisk 주소, `zeroing ...
+    done`, `starting the kernel`) → 커널 글자(`gic: v2 ... timer PPI 30`은 kprintf라 화면엔 안 나올 수 있음), 멈춘 곳.
+  - 되돌리기: 옛 트리의 마지막 이미지(`xc5-ios-a32mtl2-console.tar`)를 Odin AP로. USERDATA는 건드리지 않음.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
-- 2단계: `gic_v2_irq.c`, `loader/sboot/`(옛 `shim/xcover5` + `mkadt_xcover5.py`를 옮기고 ADT를 mtk 로더와 맞춤).
+- 폰에서 `xc5-helio-boot1.tar` 결과 보기(사진/영상). 커널이 콘솔에 아무것도 못 쓰면: 화면 콘솔 색(mtkloader의 vc_colors alpha), 커널 로그를 [sboot] log_kernel 영역에도 쓰기.
+- 그다음 4단계: `exynos_dwmmc.c`(eMMC 루트).
