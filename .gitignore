@@ -10,6 +10,8 @@ __pycache__/
 # device packages brought in with tools/device.py: they are kept on the devices branch, not here
 /devices/*/
 !/devices/_template/
+# this branch is the XCover5's: its package is kept here (the devices branch has the MediaTek ones)
+!/devices/xcover5/
 # yours and your phone's, never the repository's: the rooted boot image, firmware, logs, packages
 /backup/
 /logs/

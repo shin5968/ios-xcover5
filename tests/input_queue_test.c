@@ -36,6 +36,7 @@ loader_log_line(const char *line)
 #define STUB(name) void name(void); void name(void) {}
 STUB(hakios_board_init) STUB(hakios_virtio_input_init) STUB(mtk_tcm_init) STUB(mtk_keys_init) STUB(hakios_net_init)
 STUB(mtk_mali_init) STUB(mtk_connsys_init) STUB(mtk_scp_init) STUB(mtk_camera_init) STUB(mtk_battery_init)
+STUB(exynos_s2mu106_init)
 #undef STUB
 
 #include "hakios_input.c"

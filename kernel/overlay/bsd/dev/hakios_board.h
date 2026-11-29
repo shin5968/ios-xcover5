@@ -43,6 +43,16 @@ enum {
 	HAKIOS_HAS_TOUCH_TD4160     = 1u << 8,  /* an OmniVision TD4160 (TouchComm) on SPI2, its pins bit-banged (touchscreen=2) */
 	HAKIOS_HAS_CONNSYS_MT6631   = 1u << 9,  /* CONNSYS with an MT6631: Wi-Fi and Bluetooth (connsys_step=N) */
 	HAKIOS_HAS_CAMERA_S5KJN1    = 1u << 10, /* a Samsung S5K JN1 on CSI through SENINF and CAMSV (mtkcam=1) */
+	/*
+	 * Samsung Exynos 850 (soc/exynos850.toml) and the parts of the Galaxy XCover5 (devices/xcover5).
+	 */
+	HAKIOS_HAS_EMMC_DWMMC       = 1u << 16, /* the root on an eMMC behind DesignWare MSHC dwmmc0, as S-Boot left it (emmc_root=1) */
+	HAKIOS_HAS_TOUCH_NT36525    = 1u << 17, /* a Novatek NT36525 (TDDI) on USI_CMGP0's SPI; the loader gives it its firmware (touchscreen=3) */
+	HAKIOS_HAS_KEYS_XCOVER5     = 1u << 18, /* volume, XCover and top keys on the ALIVE pins (buttons=3) */
+	HAKIOS_HAS_PMIC_S2MPU12     = 1u << 19, /* the S2MPU12 through ACPM: the RTC, the power key (xc5rtc, xc5pmic) */
+	HAKIOS_HAS_BATTERY_S2MU106  = 1u << 20, /* the S2MU106's fuel gauge and charger on I2C0; the cell is the board's [battery] (xc5batt=1) */
+	HAKIOS_HAS_GPU_MALI_G52_EXYNOS = 1u << 21, /* a Mali-G52 in the Exynos PMU's G3D domain (mali=1) */
+	HAKIOS_HAS_WIFI_SCSC        = 1u << 22, /* Samsung's SCSC WLBT core (mx140 firmware) (scsc=6) */
 };
 
 struct hakios_board {
@@ -55,6 +65,8 @@ struct hakios_board {
 	/* the machine (soc: [platform]) */
 	struct {
 		uint64_t gic_dist, gic_redist;
+		uint64_t gic_cpu;               /* a GICv2's CPU interface (0 on a GICv3) */
+		uint32_t gic_version;           /* 2 or 3 */
 		uint64_t uart0;
 	} platform;
 
@@ -67,6 +79,10 @@ struct hakios_board {
 		uint64_t mmsys, disp_mutex0, smi_common, disp_ovl0;
 		uint64_t conn, conn_mcu, conn_hif_on, conn_top_misc_off, conn_wbg, conn_misc_on;
 		uint64_t camsys, smi_larb3, seninf, camsv0, camsv1;
+		/* Samsung Exynos */
+		uint64_t exynos_pmu, cmu_top, cmu_peri, cmu_cmgp, cmu_g3d, pinctrl_alive, pinctrl_cmgp, pinctrl_peri;
+		uint64_t sysreg_cmgp, usi_cmgp0, spi_cmgp0, i2c0, dwmmc0, decon0, acpm_mbox, acpm_sram;
+		uint64_t wlbt_mbox, wlbt_remap, wlbt_boot_cfg, wlbt_dbus_baaw, wlbt_pbus_baaw;
 	} blocks;
 
 	/* the panel and the framebuffer LK leaves on it (board: [display]) */

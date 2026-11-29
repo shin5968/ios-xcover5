@@ -68,6 +68,8 @@ void mtk_scp_init(void);            /* boot-arg scp_step=N: the MT6768's SCP (th
 void mtk_connsys_init(void);        /* boot-arg connsys_step=N: the first phone's CONNSYS (Wi-Fi/BT), steps 1 to N */
 void mtk_pwrap_lock(void);          /* the MT6358 PMIC wrapper (0x1000d000) takes one transaction at a time: the camera, the keys/GPU-voltage and CONNSYS drivers each hold this for a whole one */
 void mtk_pwrap_unlock(void);
+void exynos_s2mu106_init(void);     /* boot-arg xc5batt=1: the XCover5's S2MU106 fuel gauge and charger on I2C0, to the system's power source */
+void exynos_s2mu106_status(void);   /* its one line for a heartbeat */
 void mtk_battery_init(void);        /* boot-arg mtkbatt=1: the first phone's battery from the PMIC's BATADC, to the system's power source */
 void mtk_camera_init(void);         /* boot-arg mtkcam=1: the first phone's main camera (S5K JN1), one capture into memory, then all off */
 uint8_t *mtk_connsys_file(const char *name, uint32_t *size);       /* /fw/connsys/NAME, kfree_data's */

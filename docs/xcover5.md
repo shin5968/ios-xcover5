@@ -1,0 +1,64 @@
+# Galaxy XCover5 포팅 (이 트리 = xnu-kernel-mtk-helio 기반)
+
+**이어받는 사람·에이전트는 작업 전에 이 파일을 읽고, 단계가 끝날 때마다 "지금 상태"와 "다음 행동"을 고친다.**
+답은 항상 한국어로. 사용자는 Odin으로 플래시하고 화면을 사진·영상으로 찍어 보낸다.
+
+## 무엇을 하는가 (사용자 결정, 2026-11-29)
+
+[oosexgang/xnu-kernel-mtk-helio](https://github.com/oosexgang/xnu-kernel-mtk-helio)(`fa0e15f`)를 **통째로 기반**으로 쓰고,
+예전 XCover5 트리(shin5968의 XCover5 저장소, 브랜치 `xcover5`, 이하 "옛 트리")에서 쓸 수 있는 코드를 이 구조로 옮긴다.
+
+- 커널: Apple `xnu-8796.121.2` + `kernel/overlay/`(우리 파일) + `kernel/patches/`(주제별 7개). 옛 트리는 Galaxy S8/sweet 포트 계열
+  129개 누적 패치 + `0125-xcover5.patch`였음. 옛 패치는 **가져오지 않는다**: 드라이버 파일만 overlay로 옮긴다.
+- 보드는 데이터: `soc/exynos850.toml`(칩), `devices/xcover5/board.toml`(폰). 드라이버는 `hakios_board()`에서 주소를 받고
+  `features`에 든 것만 시작한다(`HAKIOS_HAS_*`, `kernel/overlay/bsd/dev/hakios_board.h`).
+- mtk-helio의 부팅 사슬(LK 앞의 로더가 Android로 돌아감, ramoops 로그)은 MediaTek 전용 → XCover5는 **S-Boot가 BOOT 파티션의
+  우리 로더를 바로 실행**(옛 트리 방식)하는 `[sboot]` 섹션을 새로 둠. Android로 돌아가지 않음.
+
+## 대응표: 옛 트리 → 이 트리
+
+| 부분 | 옛 트리 | 이 트리 | 상태 |
+| --- | --- | --- | --- |
+| 보드 기술 | 상수가 코드 곳곳 | `soc/exynos850.toml`, `devices/xcover5/` | **완료**(boards.py check 통과) |
+| 보드 스키마 | - | `tools/boards.py`: GICv2(`gic_cpu`, `gic_version`), `mpidr` 목록, Exynos 블록, `[sboot]`, XCover5 기능 7개 | **완료** |
+| 로더 | `shim/xcover5/`(start.S, loader.c), `tools/mkadt_xcover5.py`, `tools/mkpayload.py`, `tools/xcover5/mkboot.py`, `make-boot.sh` | `loader/sboot/`로 옮길 것. ADT에 `/chosen/darwin-board = "xcover5"`, mtk 로더가 넣는 것(`nvram-proxy-data`, `memory-map`의 RAM 디스크, `cpus`의 reg = mpidr) 추가 | 할 일 |
+| 인터럽트 | GIC-400(옛 패치 안) | mtk-helio는 `gic_v3_irq.c`뿐 → `osfmk/arm64/gic_v2_irq.c` 새로 + `0002-platform-arm64.patch`에 `GENERIC_GIC_V2_IRQ` | 할 일 (첫 부팅의 관문) |
+| CPU | PSCI, 8코어(MPIDR 0x0-0x300, 0x10000-0x10300) | `psci_smp.c` + ADT `cpus`의 reg | 확인 필요 |
+| 타이머 | 26 MHz, DT는 `use-physical-timer` | mtk-helio는 가상 타이머(PPI 27) 가정. 옛 트리에서 무엇을 썼는지 확인 | 확인 필요 |
+| 화면 | `SweetFramebuffer.cpp`(S-Boot fb 0xfa000000, 720x1480, 기준 폰 크기로 축소) | `MiniIOMobileFramebuffer.cpp`(boot_args video의 선형 fb, `fbscale`/`fbfit`) | 할 일 (DECON 비디오 모드 = 그냥 쓰면 됨) |
+| eMMC | `a5xelte_emmc.c`(DWMMC PIO, DMA는 `xc5dma=1`) + CACHE 읽기 | `bsd/dev/exynos_dwmmc.c`, 기능 `emmc-dwmmc`, `mtk_emmc.c`의 블록 장치 쪽을 본뜸 | 할 일 |
+| 터치 | `a5xelte_touch.c` XCOVER5 부분(NT36525, SPI 폴링) + 로더의 펌웨어 업로드 | `bsd/dev/exynos_nt36525.c` → `/dev/hakios-touch`(`hakios_input.c`의 `touch_post`), 로더 쪽은 `loader/sboot/` | 할 일 |
+| 키 | `a5xelte_keys.c`(ALIVE 핀) | `bsd/dev/exynos_keys.c`, 기능 `keys-xcover5` | 할 일 |
+| PMIC/RTC | `tools/xcover5/xc5_pmic.c`(ACPM, RTC 읽기·쓰기, `xc5epoch`) | 거의 그대로 `bsd/dev/exynos_acpm_pmic.c`, 주소는 `acpm_mbox`/`acpm_sram` | 할 일 (쉬움) |
+| 배터리 | `SweetBattery`: 고정 100 % | mtk-helio `hakios_battery.c` + `HakiosBattery.cpp`(그대로) + **새 `bsd/dev/exynos_s2mu106.c`**(I2C0, 연료계 0x3b, 충전기 0x3d, 읽기만) | **작성 완료, 빌드·폰 시험 전** |
+| GPU | `XC5GPU.cpp`(Panfrost식 커널 반쪽) | mtk-helio `HakiosMali.cpp`는 `mtk_mali_*` 함수(작업 제출·MMU·BO)로 `mtk_mali.c`를 부름 → `exynos_mali.c`가 같은 함수들을 제공(작업·MMU는 `mtk_mali.c`에서, 전원은 XC5GPU의 G3D 순서에서) | 할 일 |
+| Metal | y2sios의 Metal 드라이버(드롭 존) | mtk-helio `userland/src/metal`, `tools/mesa` | 할 일 |
+| Wi-Fi | `xc5_scsc.c` + A50 `hakios.*`(sta/apple80211/net/wpa) | `xc5_scsc.c`를 mtk-helio의 `hakios_sta.c`/`hakios_apple80211.c`/`hakios_net.c`/`hakios_wpa.c` 위로(같은 계열 코드). 기능 `wifi-scsc` | 할 일 (큼) |
+| 사용자 영역 | 기준 폰의 16.7.16(20H392) 루트를 USERDATA에, 라이브러리는 CACHE 드롭 존 | mtk-helio `system/fetch.sh` + `userland/build.sh`(20F66, 16.5). **어느 빌드로 갈지 사용자 결정** | 결정 필요 |
+| 빌드 | GitHub Actions macos-15가 옛 패치로 커널 빌드 | mtk-helio CI는 `make check`와 `kernel/verify.sh`만(커널은 안 빌드) → macOS 러너에서 `kernel/assemble.sh` + `deps/setup.sh` + `build.sh` 워크플로 추가 | 할 일 |
+
+## 단계 (각 단계는 폰에서 확인한 뒤 다음으로)
+
+1. **커널이 빌드된다**: macOS CI 워크플로. 확인: `mach.development.bcm2837` 산출물.
+2. **첫 줄**: 로더(`loader/sboot/`) + GICv2 + 화면 콘솔. 확인: 커널 버전 줄이 화면에, `cpus=1`.
+3. **8코어, 메모리**: `cpus=8`, `[sboot] xnu_base/xnu_size`(1 GiB, 사용자 결정).
+4. **루트**: `emmc-dwmmc`, USERDATA. 확인: launchd 시작.
+5. **화면·터치·키**: 잠금화면, 터치로 잠금 해제.
+6. **PMIC(RTC)·배터리**: 날짜, 상태 막대의 실제 잔량.
+7. **GPU → Metal → Wi-Fi**.
+
+## 지금 상태
+
+- 2026-11-29: 트리 `hakios-xcover5`(옛 트리 옆 폴더)(mtk-helio `fa0e15f`에서 브랜치 `xcover5`, 아직 push 안 함).
+  보드 파일·스키마·기능 이름 추가, `exynos_s2mu106.c` 작성(빌드 목록 `0001-build.patch`와 `hakios_input_init`에 연결).
+  `make check` 중 Python 테스트 17개, `tests/run.sh`(C 호스트 테스트) 통과. 커널은 아직 한 번도 안 빌드됨(Darwin 도구 필요).
+  - s2mu106 사실(삼성 A21s 커널 GPL에서 읽음, 복사 없음): RVBAT 0x04(mV = raw·1000>>13), RCUR_CC 0x06(2의 보수, mA = raw·1000>>12,
+    음수=충전), RSOC 0x08(2의 보수, 0.01 % = raw·10000>>14), 0x1E=0x03·0x1F=0x00이면 모델 있음, 바이트 단위 읽기.
+    충전기 STATUS0 0x0E [2:0]=3/5 입력 정상, [7:5]=0xA0/0x60 충전 중, STATUS1 0x0F bit0 완료/bit1 top-off.
+    I2C0: 0x13830000(s3c2440), 핀 gpp0-0/1 기능 2(pinctrl_peri 0x139B0000+0x20), 게이트 CMU_PERI+0x203C bit 21(수동 모드일 때만).
+
+## 다음 행동
+
+- GitHub 저장소 결정(사용자): 새 공개 저장소에 push해야 CI로 커널을 빌드할 수 있음.
+- 1단계: macOS CI 워크플로(`kernel/assemble.sh`, `kernel/deps/setup.sh`, `kernel/build.sh -j8 -k`; docs/building.md).
+- 2단계: `gic_v2_irq.c`, `loader/sboot/`(옛 `shim/xcover5` + `mkadt_xcover5.py`를 옮기고 ADT를 mtk 로더와 맞춤).

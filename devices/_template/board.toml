@@ -17,6 +17,8 @@ soc = "mt0000"                      # soc/mt0000.toml: where the blocks of the c
 # and these, each a driver of one part wired the way one phone has it -- list one only if your phone
 # has that part on the same pins and bus (docs/drivers.md):
 #   touch-td4160, connsys-mt6631, camera-s5kjn1
+# and, on a Samsung Exynos 850 phone (devices/xcover5): emmc-dwmmc, touch-nt36525, keys-xcover5,
+# pmic-s2mpu12, battery-s2mu106, gpu-mali-g52-exynos, wifi-scsc
 features = []
 
 # What the loader is built with. Read every value from the phone under Android, as root.
@@ -34,6 +36,23 @@ features = []
 # system_partition = "xnusys"       # the GPT partition with the system image: yours to make and name
 # big_cores_clock = true            # raise the big cluster's PLL to the SoC file's [cpufreq] big_mhz; leave out
 #                                   # until you have read your chip's table: it writes a PLL
+
+# A Samsung phone instead of [loader]: S-Boot starts the BOOT partition's kernel, which is our loader
+# (devices/xcover5/board.toml has every value read).
+# [sboot]
+# xnu_base = 0x8a2800000            # the kernel's DRAM
+# xnu_size = 0x40000000
+# hole = 0x8a2400000                # a reserved range inside it the kernel must not use (mfc_fw_rmem) ...
+# hole_size = 0x400000              # ... and its size
+# log_loader = 0xb0000000           # the loader's log zone, kept over a reboot
+# log_kernel = 0xb0080000           # the kernel's console zone, read again on the next boot
+# log_size = 0x7f000
+# entry_marker = 0xb007f000         # a word the kernel writes at its entry
+# initrd_low = 0x80000000           # where S-Boot may put the initrd ...
+# initrd_high = 0xbff80000          # ... and where that range ends
+# system_partition = "USERDATA"     # the GPT partition with the system image
+# wifi_shmem = 0x880000000          # memory a radio's firmware owns, outside the kernel's
+# wifi_shmem_size = 0xc00000
 
 # Android's ramoops zones: the only way a log leaves the phone.
 # [ramoops]

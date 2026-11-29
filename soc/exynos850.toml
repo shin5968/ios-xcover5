@@ -1,0 +1,42 @@
+# Samsung Exynos 850 (S5E3830). What every board with this chip shares: where its blocks are. Every
+# address is the first `reg` entry of the named node of the Galaxy XCover5's boot device tree
+# (S-Boot's dtb in its BOOT image, dtbo o_0), or of mainline Linux's exynos850.dtsi where said.
+name = "exynos850"
+description = "Samsung Exynos 850 (S5E3830)"
+
+[platform]
+io_base = 0x02000000                # one window, from ACPM's SRAM ...
+io_size = 0x13000000                # ... to the end of the WLBT blocks (0x15000000)
+gic_dist = 0x12a01000               # /interrupt-controller@12a00000 (arm,cortex-a15-gic = GIC-400): reg, first entry
+gic_cpu = 0x12a02000                # ... second entry: the CPU interface
+gic_version = "v2"
+uart0 = 0x13820000                  # /uart@13820000 (not wired to anything reachable on the XCover5)
+cores = 8                           # /cpus: eight Cortex-A55 in two clusters
+core_shift = 8                      # (within a cluster; mpidr below is what counts)
+mpidr = [0x0, 0x100, 0x200, 0x300, 0x10000, 0x10100, 0x10200, 0x10300]   # /cpus/cpu@NNNN: reg
+big_cores = []                      # all eight are the same core
+psci = "smc"                        # /psci: method
+
+[blocks]
+exynos_pmu = 0x11860000             # /system-controller@11860000: the PMU (power domains, WLBT's power)
+cmu_top = 0x120e0000                # /clock-controller@0x120e0000: CMU_TOP
+cmu_peri = 0x10030000               # CMU_PERI (exynos850.dtsi): I2C, HSI2C, UART gates
+cmu_cmgp = 0x11c00000               # CMU_CMGP (exynos850.dtsi): the USI_CMGP clocks
+cmu_g3d = 0x11400000                # CMU_G3D (exynos850.dtsi): the GPU's clocks
+pinctrl_alive = 0x11850000          # pinctrl@11850000: GPA0..GPA4, GPQ0 (the keys)
+pinctrl_cmgp = 0x11c30000           # pinctrl@11c30000: GPM0..GPM7 (the touch controller's SPI)
+pinctrl_peri = 0x139b0000           # pinctrl@139b0000: GPG0, GPP0.. (I2C0 on gpp0-0/1, function 2)
+sysreg_cmgp = 0x11c20000            # syscon@11c20000: USI_CMGP's SW_CONF at +0x2000
+usi_cmgp0 = 0x11d000c0              # usi@11d000c0: USI_CON +4, USI_OPTION +8
+spi_cmgp0 = 0x11d00000              # spi@11d00000: the NT36525's bus
+i2c0 = 0x13830000                   # /i2c@13830000 (samsung,s3c2440-i2c): the S2MU106's bus (0x3b gauge, 0x3d charger)
+dwmmc0 = 0x12100000                 # /dwmmc0@12100000: the eMMC
+decon0 = 0x13060000                 # /decon_f@0x13060000: the display controller S-Boot leaves running
+mali = 0x11500000                   # /mali@11500000: the GPU (a Mali-G52 MP1)
+acpm_mbox = 0x11900000              # acpm_ipc: the mailbox to the always-on power processor
+acpm_sram = 0x02039000              # acpm_ipc: its shared SRAM (0x30000)
+wlbt_mbox = 0x119c0000              # scsc_wifibt@119C0000: the AP-to-WLBT mailbox
+wlbt_remap = 0x14c50000             # syscon wlbt_remap
+wlbt_boot_cfg = 0x14c60000          # syscon boot_cfg: the WLBT boot configuration
+wlbt_dbus_baaw = 0x14c20000         # DBUS BAAW: WLBT's window onto shared DRAM
+wlbt_pbus_baaw = 0x14c30000         # PBUS BAAW: its window onto the mailboxes

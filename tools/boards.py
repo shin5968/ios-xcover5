@@ -62,14 +62,19 @@ ALIST = ('addresses',)
 # key: (kind, required)
 SOC_SCHEMA = {
     '': {'name': (S, True), 'description': (S, True)},
-    'platform': {'io_base': (A, True), 'io_size': (A, True), 'gic_dist': (A, True), 'gic_redist': (A, True),
-                 'uart0': (A, True), 'cores': (D, True), 'core_shift': (D, True), 'big_cores': (LIST, True),
-                 'psci': (('smc', 'hvc'), True), 'debug_core0': (A, False)},
+    'platform': {'io_base': (A, True), 'io_size': (A, True), 'gic_dist': (A, True), 'gic_redist': (A, False),
+                 'gic_cpu': (A, False), 'gic_version': (('v2', 'v3'), False),
+                 'uart0': (A, True), 'cores': (D, True), 'core_shift': (D, True), 'mpidr': (LIST, False),
+                 'big_cores': (LIST, True), 'psci': (('smc', 'hvc'), True), 'debug_core0': (A, False)},
     'blocks': {key: (A, False) for key in (
         'topckgen', 'infracfg_ao', 'gpio', 'spm', 'toprgu', 'apmixed', 'pwrap', 'keypad', 'scp_sram', 'scp_cfg',
         'scp_clkctrl', 'ap_dma_btif_tx', 'i2c2', 'btif', 'i2c4', 'spi2', 'msdc0', 'msdc1', 'mipi_rx', 'mfgcfg',
         'mali', 'mmsys', 'disp_mutex0', 'smi_common', 'disp_ovl0', 'conn', 'conn_mcu', 'conn_hif_on',
-        'conn_top_misc_off', 'conn_wbg', 'conn_misc_on', 'camsys', 'smi_larb3', 'seninf', 'camsv0', 'camsv1')},
+        'conn_top_misc_off', 'conn_wbg', 'conn_misc_on', 'camsys', 'smi_larb3', 'seninf', 'camsv0', 'camsv1',
+        # Samsung Exynos (soc/exynos850.toml)
+        'exynos_pmu', 'cmu_top', 'cmu_peri', 'cmu_cmgp', 'cmu_g3d', 'pinctrl_alive', 'pinctrl_cmgp', 'pinctrl_peri',
+        'sysreg_cmgp', 'usi_cmgp0', 'spi_cmgp0', 'i2c0', 'dwmmc0', 'decon0', 'acpm_mbox', 'acpm_sram',
+        'wlbt_mbox', 'wlbt_remap', 'wlbt_boot_cfg', 'wlbt_dbus_baaw', 'wlbt_pbus_baaw')},
     'cpufreq': {'armpll_big_con1': (X, True), 'big_mhz': (D, True)},
 }
 BOARD_SCHEMA = {
@@ -84,6 +89,12 @@ BOARD_SCHEMA = {
     'fbdiag': {'marker': (A, True), 'probes': (ALIST, True), 'dump': (ALIST, False)},
     'battery': {'design_uah': (D, True)},
     'connsys': {'emi': (A, True), 'emi_size': (X, True), 'wifi_dma': (A, True), 'wifi_dma_size': (X, True)},
+    # A Samsung phone: S-Boot loads the BOOT partition's kernel, which is our loader (loader/sboot/); no Android
+    # behind it, no ramoops: the logs are DRAM zones S-Boot leaves alone (docs/xcover5.md).
+    'sboot': {'xnu_base': (A, True), 'xnu_size': (A, True), 'hole': (A, False), 'hole_size': (A, False),
+              'log_loader': (A, True), 'log_kernel': (A, True), 'log_size': (X, True), 'entry_marker': (A, True),
+              'initrd_low': (A, True), 'initrd_high': (A, True), 'system_partition': (S, True),
+              'wifi_shmem': (A, False), 'wifi_shmem_size': (X, False)},
     'boot': {'android_device': (S, False), 'cpus': (D, False), 'bootargs': (LIST, False), 'seconds': (D, False)},
 }
 
@@ -101,9 +112,17 @@ FEATURE_BLOCKS = {
                       'mipi_rx', 'seninf', 'camsv1', 'smi_larb3', 'i2c4'),
     'battery-mt6358': ('pwrap',),
     'display-ovl-flip': ('disp_ovl0',),
+    'emmc-dwmmc': ('dwmmc0',),
+    'touch-nt36525': ('spi_cmgp0', 'pinctrl_cmgp'),
+    'keys-xcover5': ('pinctrl_alive',),
+    'pmic-s2mpu12': ('acpm_mbox', 'acpm_sram'),
+    'battery-s2mu106': ('i2c0', 'cmu_peri', 'pinctrl_peri'),
+    'gpu-mali-g52-exynos': ('exynos_pmu', 'cmu_g3d', 'mali'),
+    'wifi-scsc': ('exynos_pmu', 'wlbt_mbox', 'wlbt_remap', 'wlbt_boot_cfg', 'wlbt_dbus_baaw', 'wlbt_pbus_baaw'),
 }
 FEATURE_SECTIONS = {'battery-mt6358': ('battery',), 'connsys-mt6631': ('connsys',), 'display-ovl-flip': ('display',),
-                    'touch-td4160': ('display',), 'emmc-msdc': ('loader',)}
+                    'touch-td4160': ('display',), 'emmc-msdc': ('loader',), 'battery-s2mu106': ('battery',),
+                    'touch-nt36525': ('display',), 'emmc-dwmmc': ('sboot',), 'wifi-scsc': ('sboot',)}
 FEATURE_BOOTARGS = {
     'emmc-msdc': 'emmc_root=1: the root on the flash, read by the kernel',
     'touch-td4160': 'touchscreen=2',
@@ -114,6 +133,13 @@ FEATURE_BOOTARGS = {
     'camera-s5kjn1': 'mtkcam=1',
     'battery-mt6358': 'mtkbatt=1',
     'display-ovl-flip': 'fb_flip=1',
+    'emmc-dwmmc': 'emmc_root=1',
+    'touch-nt36525': 'touchscreen=3 (the loader uploads the firmware)',
+    'keys-xcover5': 'buttons=3',
+    'pmic-s2mpu12': 'xc5rtc (on by default); xc5pmic=2 the power key',
+    'battery-s2mu106': 'xc5batt=1',
+    'gpu-mali-g52-exynos': 'mali=1',
+    'wifi-scsc': 'scsc=6',
 }
 # drivers of one part, wired the way one phone has it (docs/drivers.md)
 PART_DRIVERS = ('touch', 'camera', 'connsys')
@@ -360,9 +386,12 @@ def load(problems=None):
             for argument in boot.get('bootargs', []) if isinstance(boot.get('bootargs'), list) else []:
                 if type(argument) is not str or not re.match(r'^-?[A-Za-z_][A-Za-z0-9_.-]*(=[^\s"]+)?$', argument):
                     problems.add(f'{where} [boot]', f'bootargs: {argument!r} is not NAME or NAME=VALUE')
+            # (the MediaTek loader keeps one core for its watcher; a phone S-Boot starts has none)
+            sboot = 'sboot' in data
             if type(boot.get('cpus')) is int and type(platform.get('cores')) is int and \
-                    not 1 <= boot['cpus'] < platform['cores']:
-                problems.add(f'{where} [boot]', f'cpus: 1 to {platform["cores"] - 1} (one core is the loader\'s watcher)')
+                    not 1 <= boot['cpus'] <= platform['cores'] - (0 if sboot else 1):
+                problems.add(f'{where} [boot]', f'cpus: 1 to {platform["cores"] - (0 if sboot else 1)}' +
+                             ('' if sboot else ' (one core is the loader\'s watcher)'))
         boards[name] = data
     if own and problems:
         raise SystemExit('\n'.join(f'boards.py: {p}' for p in problems))
@@ -406,10 +435,12 @@ def table_text(socs, boards):
         platform = soc['platform']
         out += ['\t{', f'\t\t.name = {c_string(name)},', f'\t\t.description = {c_string(board["description"])},',
                 f'\t\t.soc = {c_string(board["soc"])},', f'\t\t.features = {features},']
-        if 'system_partition' in board.get('loader', {}):
-            out.append(f'\t\t.system_partition = {c_string(board["loader"]["system_partition"])},')
+        partition = board.get('loader', board.get('sboot', {})).get('system_partition')
+        if partition:
+            out.append(f'\t\t.system_partition = {c_string(partition)},')
         out += ['\t\t.platform = {',
-                f'\t\t\t.gic_dist = {c_value(A, platform["gic_dist"])}, .gic_redist = {c_value(A, platform["gic_redist"])},',
+                f'\t\t\t.gic_dist = {c_value(A, platform["gic_dist"])}, .gic_redist = {c_value(A, platform.get("gic_redist", 0))},',
+                f'\t\t\t.gic_cpu = {c_value(A, platform.get("gic_cpu", 0))}, .gic_version = {3 if platform.get("gic_version", "v3") == "v3" else 2},',
                 f'\t\t\t.uart0 = {c_value(A, platform["uart0"])},', '\t\t},', '\t\t.blocks = {']
         for key in SOC_SCHEMA['blocks']:
             if key in soc.get('blocks', {}):

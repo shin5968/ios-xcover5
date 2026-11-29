@@ -1,0 +1,45 @@
+# Samsung Galaxy XCover5 (SM-G525N KOO / SM-G525F). Values from the phone's own BOOT image (dtb, dtbo
+# o_0), the stock firmware G525NKXSFEYL1, and the bring-up of the older XCover5 tree (shin5968's, branch
+# xcover5), where each was seen on the phone (its docs/xcover5-port.md, docs/xcover5-handoff.md).
+name = "xcover5"
+description = "Samsung Galaxy XCover5 (SM-G525N)"
+soc = "exynos850"
+
+# Empty until each driver has been seen to work in THIS kernel on the phone (docs/porting.md's rule).
+# What the old tree had working, in the order to bring it over (docs/xcover5.md):
+#   emmc-dwmmc, touch-nt36525, keys-xcover5, pmic-s2mpu12, battery-s2mu106, gpu-mali-g52-exynos, wifi-scsc
+features = []
+
+# S-Boot starts the BOOT partition's kernel (our loader, loader/sboot/) at EL1 with the MMU off and a
+# device tree; nothing of Android runs.
+[sboot]
+xnu_base = 0x8a2800000              # 1 GiB of the high bank above mfc_fw_rmem (the size the user chose)
+xnu_size = 0x40000000
+hole = 0x8a2400000                  # mfc_fw_rmem: XNU's RAM goes above it
+hole_size = 0x400000
+log_loader = 0xb0000000             # the loader's own log zone (S-Boot leaves the low bank there alone)
+log_kernel = 0xb0080000             # the kernel's console after it, read again on the next boot (PREV BOOT LOG)
+log_size = 0x7f000
+entry_marker = 0xb007f000           # the kernel says it got as far as its entry
+initrd_low = 0x80000000             # the initrd S-Boot loads must be in the low bank ...
+initrd_high = 0xbff80000            # ... below el3mon_reserve
+system_partition = "USERDATA"       # the system's root, written with Odin (userdata.img)
+wifi_shmem = 0x880000000            # WLBT's shared memory: outside XNU's range
+wifi_shmem_size = 0xc00000
+
+# S-Boot's framebuffer (reserved-memory bootloader_fb, fb_handover), XRGB8888, DECON in video mode.
+[display]
+fb_base = 0xfa000000
+fb_size = 0x01400000             # reserved-memory bootloader_fb (dtbo o_0)
+fb_pitch = 2880
+width = 720
+height = 1480
+
+# The cell: EB-BG525BBE, 3000 mAh (fuelgauge,capacity_full in dtbo is the gauge's own unit).
+[battery]
+design_uah = 3000000
+
+[boot]
+android_device = "xcover5"
+cpus = 8
+bootargs = ["emmc_root=1"]
