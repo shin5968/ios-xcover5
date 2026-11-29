@@ -68,7 +68,7 @@
     인자 `-v debug=0x8 keepsyms=1 cpus=1 phys_timer=1 mtk_uart=0 wdt=-1`. 루트 드라이버가 아직 없으니 기대 최대치는
     "root device를 기다림"까지. 볼 것: 로더 화면(파란 줄, `hakios sboot loader: xcover5`, `EL 0x1`, ramdisk 주소, `zeroing ...
     done`, `starting the kernel`) → 커널 글자(`gic: v2 ... timer PPI 30`은 kprintf라 화면엔 안 나올 수 있음), 멈춘 곳.
-  - 되돌리기: 옛 트리의 마지막 이미지(`xc5-ios-a32mtl2-console.tar`)를 Odin AP로. USERDATA는 건드리지 않음.
+  - 되돌리기: 옛 트리의 마지막 이미지(a32mtl2의 console tar)를 Odin AP로. USERDATA는 건드리지 않음.
 
 ## 다음 행동
 
