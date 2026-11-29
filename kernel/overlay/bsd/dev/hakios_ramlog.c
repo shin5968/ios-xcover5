@@ -57,7 +57,7 @@ ramlog_copy(void)
 	*(volatile uint32_t *)(zone + 0) = RAMLOG_SIG;
 	*(volatile uint32_t *)(zone + 4) = 0;
 	*(volatile uint32_t *)(zone + 8) = n;
-	__builtin_arm_dsb(DSB_SY);
+	__builtin_arm_dsb(0xf);        /* dsb sy */
 }
 
 static void
