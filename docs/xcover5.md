@@ -90,6 +90,13 @@
   3. `tools/sboot/mkuserdata.py userland/system.apfs …userdata.tar`(Odin AP, USERDATA 전부 지움),
      `RAMDISK=userland/root.apfs LOADER=… tools/sboot/mkimage.sh KERNEL ../boot_phone.img OUT.img -v keepsyms=1 cpus=1 phys_timer=1 mtk_uart=0 wdt=-1 rd=md0 emmc_root=1`.
 
+- **boot3 준비(2026-11-29)**: 20F66 받기·풀기(WSL, 약 10분), CI 46252051657 프로그램으로 `PREBUILT=1 userland/build.sh` →
+  root.apfs 4 MB, system.apfs 2,476,732,416 B. 커널 CI 46254520402(dwmmc가 장치 크기를 APFS 컨테이너 길이로).
+  - `build/images/xc5-helio-userdata1.tar`(Odin AP, USERDATA **지움**, sparse 2.35 GB, SHA256 `6f76788f...46fca69`; 왕복 검증함)
+  - `build/images/xc5-helio-boot3v.tar`(화면 콘솔, SHA256 `90f86581...4da825`), `xc5-helio-boot3.tar`(콘솔 없음, 시스템 그림)
+  - 인자 `keepsyms=1 cpus=1 phys_timer=1 mtk_uart=0 wdt=-1 rd=md0 emmc_root=1`(+`-v`). 터치·키 드라이버가 아직 없어 잠금 해제는 못 함.
+  - 볼 것: `emmc: ... MB of APFS containers at the start of USERDATA`, 루트 마운트, `stage0`, launchd, backboardd/SpringBoard, 화면.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
