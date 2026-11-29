@@ -136,6 +136,11 @@
   **boot7v**: `cpus=4 fbscale=2 -v`, `build/images/xc5-helio-boot7v.tar`(SHA256 `83571e45...29acf6e`).
   볼 것: `psci: cores start through a trampoline at 0xb0100000`, `skip attaching fsw` 다음으로 진행하는지.
 
+- **boot7v 결과(사진): 4코어 동작(트램펄린으로 해결).** 부팅 39초에 backboardd `start window server...`, `StartWindowServer:
+  Initializing shader cache path`, HID 시스템 준비, mg_test `main-screen-width 750 / height 1624`(fbscale=2), `main-screen-class = (none)`,
+  `ArtworkDeviceSubType = (none)`(볼 것: 화면 등급을 모르면 SpringBoard 배치가 안 될 수 있음). 그 뒤 콘솔 정지(화면 서버가 가져감 추정).
+  **boot7**(콘솔 없음, 같은 인자): `build/images/xc5-helio-boot7.tar`.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
