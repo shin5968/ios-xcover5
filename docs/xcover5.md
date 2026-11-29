@@ -141,6 +141,12 @@
   `ArtworkDeviceSubType = (none)`(볼 것: 화면 등급을 모르면 SpringBoard 배치가 안 될 수 있음). 그 뒤 콘솔 정지(화면 서버가 가져감 추정).
   **boot7**(콘솔 없음, 같은 인자): `build/images/xc5-helio-boot7.tar`.
 
+- **boot7 결과(사용자): 로고도 안 나옴**(콘솔 없이 시작 → 화면에 아무것도). 볼 길이 없어 **로그 보관** 추가(커널 CI 46272976535):
+  `bsd/dev/hakios_ramlog.c`가 1초마다 커널 메시지 버퍼를 `/chosen/hakios-ramlog`(= [sboot] log_kernel 0xB0080000, 0x7F000)에
+  복사(끝에 `[ramlog: copy N, T s after boot]`), 로더는 **볼륨 아래를 누른 채 시작하면** 그 로그를 보여 줌(최신 페이지부터,
+  볼륨 위 = 이전 페이지, 볼륨 아래 = 다음 페이지). 강제 재시작(전원 + 볼륨 아래 7초, 볼륨 아래 계속 누름)이 바로 로그로 이어짐.
+  **boot8**: boot7 + 로그 보관, `build/images/xc5-helio-boot8.tar`(SHA256 `a61b00bf...99eb84`).
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
