@@ -129,6 +129,13 @@
   보여 등록 안 됨, 커널은 8개를 기다림. 옛 트리는 Aff2를 Aff0에 접었음(0125). 우선 **boot6v: `cpus=4`**(첫 클러스터, mtk-helio와 같은 수)
   `fbscale=2 -v`, `build/images/xc5-helio-boot6v.tar`(SHA256 `1e3839bc...cc4af95`). 8코어는 나중 과제(MPIDR→코어 번호, start.s의 코어 찾기, PSCI).
 
+- **boot6v 결과(사진): `cpus=4`로 cpu 0~3 등록, `mcache: 4 CPU(s)`, 같은 곳(`skip attaching fsw to lo0`)에서 멈춤**, 이후 아무 줄도
+  없음(60초마다의 메모리 보고도 없음 → 커널 전체 정지). 옛 트리 주석: Samsung EL3가 CPU_ON 진입 주소를 32비트로 다룰 수 있어(S8)
+  저위 뱅크 트램펄린(0xB0100000: `ldr x1,#8; br x1; .quad entry`)을 썼고, 그걸로 4·8코어 홈 화면까지 감.
+  조치(커널 CI 46271105382): `[sboot] smp_trampoline` → ADT `/chosen/psci-entry-trampoline` → `psci_smp.c`가 그 페이지로 CPU_ON.
+  **boot7v**: `cpus=4 fbscale=2 -v`, `build/images/xc5-helio-boot7v.tar`(SHA256 `83571e45...29acf6e`).
+  볼 것: `psci: cores start through a trampoline at 0xb0100000`, `skip attaching fsw` 다음으로 진행하는지.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
