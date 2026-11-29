@@ -112,6 +112,12 @@
   - 이미지(커널 CI 46255906739): `build/images/xc5-helio-boot4v.tar`(SHA256 `09c295f7...9eee836`), `xc5-helio-boot4.tar`(`5decb2de...4892943`).
     BOOT만 바꾸면 됨(USERDATA는 userdata1 그대로). 볼 것: init의 `run a program through dyld and the shared cache`가 ok, launchd 계속.
 
+- **boot4v 결과(사진, 2026-11-29): 공유 캐시 해결, 시스템이 돈다.** 패닉 없이 부팅 2분+ (`1970-01-01 09:02:26`), launchd가 데몬을
+  실행(lsd[27], mediaremoted, analyticsd[35]...). 화면 가운데 부팅 사과 로고(콘솔 위에 그려짐). 줄 대부분은 무해: `failed lookup …
+  No such process`(작업 목록에 없는 서비스: mobileactivationd, configd, coremedia.routingcontext, ProximityControl, aggregated.addaily),
+  `lsd[27] denied attempt to escape CPU monitor (missing required entitlement)` 반복. 다음: boot4(콘솔 없음)로 화면 확인.
+  날짜 1970: RTC(`pmic-s2mpu12`) 아직 안 옮김.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
