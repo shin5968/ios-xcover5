@@ -186,6 +186,8 @@
   `[watcher …]`/`cpuN prsr … pc …`로 씀(3초마다, 8번까지). 커널 로그 init 줄에 `hakios_ramlog_init at …`(슬라이드 계산용).
   로더는 정상 부팅 때 커널 로그 헤더를 지움(이전 로그를 멈춘 것으로 오인하지 않게). soc `cpu_debug`, I/O 창 0x17000000까지.
 
+  **boot12v**(커널 CI 46401285278, `-v cpus=4`, 초 카운터 + 감시 코어): `build/images/xc5-helio-boot12v.tar`.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
