@@ -478,7 +478,7 @@ static void zone_text(const char *s)
 	volatile struct log_zone *z = (volatile struct log_zone *)SBOOT_LOG_KERNEL;
 	uint32_t n = z->size;
 
-	while (*s && n < SBOOT_LOG_SIZE - 12 - 256) {   /* (the last 256 bytes are the kernel's slots) */
+	while (*s && n < SBOOT_LOG_SIZE - 12 - 512) {   /* (the last 512 bytes are the kernel's slots) */
 		z->data[n++] = (uint8_t)*s++;
 	}
 	z->size = n;
@@ -568,7 +568,7 @@ void __attribute__((noreturn)) sboot_watcher(void)
 		}
 		{
 			/* where each core last masked and unmasked interrupts (hakios_irqoff), and the slide's reference */
-			uint64_t slots = SBOOT_LOG_KERNEL + SBOOT_LOG_SIZE - 256;
+			uint64_t slots = SBOOT_LOG_KERNEL + SBOOT_LOG_SIZE - 512;
 
 			zone_text("irq off/on by core, kernel addresses (hakios_ramlog_init at ");
 			zone_hex(rd64(slots + 16 * 8));
@@ -624,6 +624,32 @@ void __attribute__((noreturn)) sboot_watcher(void)
 				zone_hex(rd32(SBOOT_GIC_DIST + 0x300 + 4 * n));
 			}
 			zone_text("\n");
+			/*
+			 * Knock: SGI 3 to the watched cores' CPU interfaces (bits 0-3 of the target list). A core that
+			 * takes it writes where it was (gic_v2_irq.c) into slots 32 on; none written, none taken.
+			 */
+			for (uint32_t i = 32; i < 40; i++) {
+				*(volatile uint64_t *)(slots + i * 8) = 0;
+			}
+			__asm__ volatile("dsb sy" ::: "memory");
+			*(volatile uint32_t *)(SBOOT_GIC_DIST + 0xf00) = 0x0fu << 16 | 3;
+			__asm__ volatile("dsb sy" ::: "memory");
+			wait_ms(200);
+			for (uint32_t core = 0; core < SBOOT_WATCHED_CORES && core < 4; core++) {
+				uint64_t pc = rd64(slots + (32 + core * 2) * 8), lr = rd64(slots + (33 + core * 2) * 8);
+
+				zone_text("cpu");
+				zone_hex(core);
+				if (pc == 0) {
+					zone_text(" did not take the knock (SGI 3)\n");
+					continue;
+				}
+				zone_text(" knocked: pc ");
+				zone_hex(pc & ~1ull);
+				zone_text(" lr ");
+				zone_hex(lr);
+				zone_text((pc & 1) ? " (user)\n" : " (kernel)\n");
+			}
 #endif
 		}
 		__asm__ volatile("dsb sy" ::: "memory");

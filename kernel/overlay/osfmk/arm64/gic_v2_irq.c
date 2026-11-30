@@ -65,6 +65,12 @@
  * gic_v2_irq_cpu_init() tries them all on the boot processor and takes the first two that arrive.
  */
 static uint32_t gic_sgi_signal = 0, gic_sgi_stop = 1;
+/*
+ * SGI 3 is the S-Boot loader's watcher knocking (a core outside the kernel, after a stall): whoever takes it
+ * writes where it was interrupted -- pc, lr, and whether in user mode -- into slots 32 on (two a processor),
+ * which the watcher then reads. A processor that does not write has not taken it.
+ */
+#define GIC_SGI_WATCHER         3
 #define GIC_SGI_SIGNAL          gic_sgi_signal
 #define GIC_SGI_STOP            gic_sgi_stop
 #define GIC_INTID_VTIMER        27
@@ -333,6 +339,14 @@ gic_irq_handler(__unused void *target, __unused void *refCon, __unused void *nub
 			}
 			getCpuDatap()->cpu_decrementer = -1; /* Large */
 			rtclock_intr(TRUE);
+		} else if (intid == GIC_SGI_WATCHER && hakios_irqoff != NULL && cpu < 4) {
+			arm_saved_state_t *st = (arm_saved_state_t *)getCpuDatap()->cpu_int_state;
+
+			if (st != NULL) {
+				hakios_irqoff[32 + cpu * 2] = get_saved_state_pc(st) |
+				    (PSR64_IS_KERNEL(get_saved_state_cpsr(st)) ? 0 : 1);     /* (bit 0: user mode) */
+				hakios_irqoff[33 + cpu * 2] = get_saved_state_lr(st);
+			}
 		} else if (intid < 16 && intid == GIC_SGI_SIGNAL) {
 			hakios_ramlog_ipi(cpu);
 			cpu_signal_handler();
@@ -465,7 +479,7 @@ gic_v2_irq_cpu_init(void)
 	mine = 1u << gic_timer_intid;
 	other = 1u << (gic_timer_intid == GIC_INTID_PTIMER ? GIC_INTID_VTIMER : GIC_INTID_PTIMER);
 	if (ml_get_cpu_count() > 1) {
-		uint32_t sgis = (1u << GIC_SGI_SIGNAL) | (1u << GIC_SGI_STOP);
+		uint32_t sgis = (1u << GIC_SGI_SIGNAL) | (1u << GIC_SGI_STOP) | (1u << GIC_SGI_WATCHER);
 
 		wr(gicd_base, GICD_ICACTIVER(0), sgis);
 		for (unsigned n = 0; n < 4; n++) {
@@ -473,6 +487,7 @@ gic_v2_irq_cpu_init(void)
 		}
 		*(volatile uint8_t *)(gicd_base + GICD_IPRIORITYR(GIC_SGI_SIGNAL)) = GIC_PRIORITY_DEFAULT;
 		*(volatile uint8_t *)(gicd_base + GICD_IPRIORITYR(GIC_SGI_STOP)) = GIC_PRIORITY_DEFAULT;
+		*(volatile uint8_t *)(gicd_base + GICD_IPRIORITYR(GIC_SGI_WATCHER)) = GIC_PRIORITY_DEFAULT;
 		mine |= sgis;
 	}
 	*(volatile uint8_t *)(gicd_base + GICD_IPRIORITYR(gic_timer_intid)) = GIC_PRIORITY_DEFAULT;

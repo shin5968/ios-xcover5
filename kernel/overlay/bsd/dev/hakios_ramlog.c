@@ -34,7 +34,7 @@ extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
  * (osfmk/arm/machine_routines_common.c, hakios_irqoff: 8 x 2 addresses), then hakios_ramlog_init's
  * address. loader/sboot's watcher reads them after a stall.
  */
-#define RAMLOG_SLOTS    256u
+#define RAMLOG_SLOTS    512u
 extern volatile uint64_t *hakios_irqoff;
 
 static volatile uint8_t *zone;
@@ -228,7 +228,7 @@ hakios_ramlog_init(void)
 	{
 		volatile uint64_t *slots = (volatile uint64_t *)(zone + zone_size - RAMLOG_SLOTS);
 
-		for (int i = 0; i < 32; i++) {
+		for (int i = 0; i < 64; i++) {
 			slots[i] = 0;
 		}
 		slots[16] = (uint64_t)&hakios_ramlog_init;
