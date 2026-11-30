@@ -13,9 +13,11 @@ features = ["emmc-dwmmc"]               # being tried (boot2): the root on USERD
 # S-Boot starts the BOOT partition's kernel (our loader, loader/sboot/) at EL1 with the MMU off and a
 # device tree; nothing of Android runs.
 [sboot]
-xnu_base = 0x8a2800000              # the high bank above mfc_fw_rmem, to its end (0x900000000): 1.46 GiB
-xnu_size = 0x5d800000               # more than 1 GiB, or arm_init() picks 4 KB pages and the shared cache's 16 KB
-                                    # code signature is refused (boot3v: "page shift: 14", no dyld cache)
+xnu_base = 0x8a2800000              # the high bank above mfc_fw_rmem
+xnu_size = 0x44000000               # 1.06 GiB, to 0x8e6800000. More than 1 GiB, or arm_init() picks 4 KB pages and
+                                    # the shared cache's 16 KB code signature is refused (boot3v: "page shift: 14").
+                                    # Not the bank's end (0x5d800000, to 0x900000000): with that, any 2+ cores stopped
+                                    # dead ~35-45 s in (boot10-20); with this, 4 cores reach the home screen (boot21-mem)
 hole = 0x8a2400000                  # mfc_fw_rmem: XNU's RAM goes above it
 hole_size = 0x400000
 log_loader = 0xb0000000             # the loader's own log zone (S-Boot leaves the low bank there alone)
