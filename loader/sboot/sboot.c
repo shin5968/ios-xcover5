@@ -478,7 +478,7 @@ static void zone_text(const char *s)
 	volatile struct log_zone *z = (volatile struct log_zone *)SBOOT_LOG_KERNEL;
 	uint32_t n = z->size;
 
-	while (*s && n < SBOOT_LOG_SIZE - 12) {
+	while (*s && n < SBOOT_LOG_SIZE - 12 - 256) {   /* (the last 256 bytes are the kernel's slots) */
 		z->data[n++] = (uint8_t)*s++;
 	}
 	z->size = n;
@@ -547,6 +547,23 @@ void __attribute__((noreturn)) sboot_watcher(void)
 				zone_text(" (powered down)");
 			}
 			zone_text("\n");
+		}
+		{
+			/* where each core last masked and unmasked interrupts (hakios_irqoff), and the slide's reference */
+			uint64_t slots = SBOOT_LOG_KERNEL + SBOOT_LOG_SIZE - 256;
+
+			zone_text("irq off/on by core, kernel addresses (hakios_ramlog_init at ");
+			zone_hex(rd64(slots + 16 * 8));
+			zone_text("):\n");
+			for (uint32_t core = 0; core < SBOOT_WATCHED_CORES; core++) {
+				zone_text("cpu");
+				zone_hex(core);
+				zone_text(" off ");
+				zone_hex(rd64(slots + core * 16));
+				zone_text(" on ");
+				zone_hex(rd64(slots + core * 16 + 8));
+				zone_text("\n");
+			}
 		}
 		__asm__ volatile("dsb sy" ::: "memory");
 	}

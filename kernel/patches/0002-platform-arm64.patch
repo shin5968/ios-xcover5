@@ -204,6 +204,38 @@ diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
  
  #if APPLE_ARM64_ARCH_FAMILY
  	configure_late_apple_regs();
+diff --git a/osfmk/arm/machine_routines_common.c b/osfmk/arm/machine_routines_common.c
+--- a/osfmk/arm/machine_routines_common.c
++++ b/osfmk/arm/machine_routines_common.c
+@@ -1085,10 +1085,27 @@ ml_set_interrupts_enabled_with_debug(boolean_t enable, boolean_t __unused debug)
+ 	return (state & DAIF_IRQF) == 0;
+ }
+ 
++/*
++ * Where each processor last masked interrupts and last unmasked them (two addresses a processor, then the
++ * address of hakios_ramlog_init for the slide): bsd/dev/hakios_ramlog.c points this into the end of its
++ * log zone, which the S-Boot loader's watcher core reads after a stall that no interrupt can report.
++ */
++volatile uint64_t *hakios_irqoff;
++
+ boolean_t
+ ml_set_interrupts_enabled(boolean_t enable)
+ {
+-	return ml_set_interrupts_enabled_with_debug(enable, true);
++	boolean_t was = ml_set_interrupts_enabled_with_debug(enable, true);
++	volatile uint64_t *slots = hakios_irqoff;
++
++	if (slots != NULL && was != enable) {
++		unsigned int cpu = (unsigned int)cpu_number();
++
++		if (cpu < 8) {
++			slots[cpu * 2 + (enable ? 1 : 0)] = (uint64_t)__builtin_return_address(0);
++		}
++	}
++	return was;
+ }
+ 
+ boolean_t
 diff --git a/osfmk/arm/model_dep.c b/osfmk/arm/model_dep.c
 --- a/osfmk/arm/model_dep.c
 +++ b/osfmk/arm/model_dep.c

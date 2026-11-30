@@ -197,6 +197,12 @@
   **boot13v**(커널 CI 46402796290, `-v cpus=4`): `build/images/xc5-helio-boot13v.tar`. 볼 것: 로그 마지막 `[ramlog: copy N, T s …, on cpu C;
   timer interrupts a b c d, signals e f g h]` — 보조 코어(b c d)의 타이머 수가 0이면 보조 코어 타이머가 안 들어옴.
 
+- **boot13v 결과(사진)**: 36초 정지 직전 `timer interrupts 768 970 985 658, signals 6449 6898 5577 6102`(cpu0~3) → 보조 코어 타이머·IPI 정상.
+  정지 뒤 감시 코어: 네 코어 모두 전원 켜짐·halt 아님, 타이머 처리 없음 → **네 코어가 인터럽트를 끈 채 서로 기다리는 교착**.
+  SCHED_HYGIENE의 인터럽트 마스크 시간 검사는 다시 켤 때만 하므로 교착엔 반응 없음.
+  조치: `ml_set_interrupts_enabled()`가 코어별로 마지막으로 인터럽트를 끈/켠 호출 위치를 로그 영역 끝 256바이트(`hakios_irqoff`)에 적고,
+  감시 코어가 정지 뒤 그 값을 `irq off/on by core` 줄로 옮김(`hakios_ramlog_init` 주소도 함께, 슬라이드 계산용).
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.

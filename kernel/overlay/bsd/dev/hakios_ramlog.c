@@ -29,6 +29,13 @@
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 
 #define RAMLOG_SIG      0x43474244u     /* "DBGC" */
+/*
+ * The zone's last 256 bytes are not text: where each processor last masked and unmasked interrupts
+ * (osfmk/arm/machine_routines_common.c, hakios_irqoff: 8 x 2 addresses), then hakios_ramlog_init's
+ * address. loader/sboot's watcher reads them after a stall.
+ */
+#define RAMLOG_SLOTS    256u
+extern volatile uint64_t *hakios_irqoff;
 
 static volatile uint8_t *zone;
 static uint32_t zone_size;
@@ -58,7 +65,7 @@ static void
 ramlog_copy(void)
 {
 	struct msgbuf *mb = msgbufp;
-	uint32_t room = zone_size - 12, n = 0;
+	uint32_t room = zone_size - 12 - RAMLOG_SLOTS, n = 0;
 	char tail[200];
 	int len;
 
@@ -118,7 +125,7 @@ hakios_ramlog_tick(int cpu, uint64_t pc, uint64_t lr, int user)
 	n = (uint32_t)copied;
 	len = snprintf(line, sizeof(line), "\n[stall: no copy for %llu s, at %llu s; hakios_ramlog_init at %p]\n",
 	    (now - last_copy) / hz, now / hz, (void *)&hakios_ramlog_init);
-	for (int i = 0; i < len && n < zone_size - 12; i++) {
+	for (int i = 0; i < len && n < zone_size - 12 - RAMLOG_SLOTS; i++) {
 		zone[12 + n++] = (uint8_t)line[i];
 	}
 	for (int c = 0; c < STALL_CPUS; c++) {
@@ -127,7 +134,7 @@ hakios_ramlog_tick(int cpu, uint64_t pc, uint64_t lr, int user)
 		}
 		len = snprintf(line, sizeof(line), "cpu%d: %llu ticks, last %llu ms ago, pc 0x%llx lr 0x%llx (%s)\n", c,
 		    ticks[c].count, (now - ticks[c].t) * 1000 / hz, ticks[c].pc, ticks[c].lr, ticks[c].user ? "user" : "kernel");
-		for (int i = 0; i < len && n < zone_size - 12; i++) {
+		for (int i = 0; i < len && n < zone_size - 12 - RAMLOG_SLOTS; i++) {
 			zone[12 + n++] = (uint8_t)line[i];
 		}
 	}
@@ -218,6 +225,16 @@ hakios_ramlog_init(void)
 		return;
 	}
 	zone_size = (uint32_t)reg[1];
+	{
+		volatile uint64_t *slots = (volatile uint64_t *)(zone + zone_size - RAMLOG_SLOTS);
+
+		for (int i = 0; i < 32; i++) {
+			slots[i] = 0;
+		}
+		slots[16] = (uint64_t)&hakios_ramlog_init;
+		__builtin_arm_dsb(0xf);
+		hakios_irqoff = slots;
+	}
 	printf("ramlog: the kernel's log goes to 0x%llx (%u KB) every second; volume down at the next boot shows it "
 	    "(hakios_ramlog_init at %p, for the slide)\n", reg[0], zone_size >> 10, (void *)&hakios_ramlog_init);
 	ramlog_copy();
