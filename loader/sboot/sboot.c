@@ -491,6 +491,281 @@ static void __attribute__((noreturn)) show_previous_log(void)
 #define EDPRSR              0x314
 #define EDLAR               0xfb0
 
+#if defined(SBOOT_TOUCH_NT36525)
+/*
+ * ---- the touch controller: a Novatek NT36525 (TDDI) on USI_CMGP0's SPI ----
+ *
+ * The chip has no flash: its firmware (Samsung's, from the phone's vendor partition, never kept here) is
+ * appended to the BOOT image's ramdisk by tools/sboot/mkboot.py --touch-fw: the bytes, then "NVTFWXC5",
+ * u32 size, u32 0. This sends it into the chip's SRAM and starts it; when it says it runs, the kernel gets
+ * touchscreen=3 and only reads the event buffer (kernel/overlay/bsd/dev/exynos_nt36525.c).
+ *
+ * As the older XCover5 loader did it, on the same phone (shim/xcover5/loader.c there):
+ *   bus     stock dtbo: novatek,NVT-ts-spi on spi@11d00000, CS gpm3-0 as a GPIO, bus gpm0/1/2-0 function 2,
+ *           interrupt gpa0-0. Clocks, USI mode and pins as mainline Linux has the Exynos 850 (CMU_CMGP,
+ *           exynos-usi.c, spi-s3c64xx.c); the controller polled one byte at a time.
+ *   framing NT36xxx over SPI: a page select (FF, a[23:15], a[14:7]) in a transfer of its own, then a[6:0]
+ *           (| 0x80 to write) and the data; a read has one dummy byte before it.
+ *   start   the chip's trim ID 1c ff ff 25 65 03 takes, in Samsung's driver, the NT36672A memory map (event
+ *           buffer 0x21c00, BOOT_RDY 0x3f10d) with hardware CRC: bootloader reset, every partition into SRAM,
+ *           ILM/DLM destination, length and golden CRC, BLD CRC on, reset state cleared, 0xae, BOOT_RDY, and
+ *           a reset state of 0xa0..0xaf once the firmware runs.
+ */
+#define CMU_TOP_CMGP_BUS        (SBOOT_CMU_TOP + 0x2000)
+#define GATE_ON                 (1u << 21)
+#define CMGP_GPIO               0x60u                   /* gpm3: the chip select, a plain output */
+#define NVT_EVENT_BUF           0x21c00u
+#define NVT_BOOT_RDY            0x3f10du
+#define NVT_ILM_LENGTH          0x3f118u
+#define NVT_DLM_LENGTH          0x3f130u
+#define NVT_ILM_DES             0x3f128u
+#define NVT_DLM_DES             0x3f12cu
+#define NVT_G_ILM_CHECKSUM      0x3f100u
+#define NVT_G_DLM_CHECKSUM      0x3f104u
+#define NVT_BLD_CRC_EN          0x3f30eu
+#define NVT_SWRST_N8            0x3f0feu
+#define NVT_SPI_RD_FAST         0x3f310u
+#define NVT_TRIM_ID             0x1f64eu
+#define NVT_MAX_PART            24
+
+static void wr32(uint64_t a, uint32_t v)
+{
+	*(volatile uint32_t *)a = v;
+}
+
+static void touch_cs(int level)
+{
+	uint32_t dat = rd32(SBOOT_PINCTRL_CMGP + CMGP_GPIO + 4);
+
+	wr32(SBOOT_PINCTRL_CMGP + CMGP_GPIO + 4, level ? (dat | 1u) : (dat & ~1u));
+	wait_ms(1);
+}
+
+/* One byte each way; the byte received, or -1 when the controller does not move (FIFO levels: TX [14:6], RX [23:15]). */
+static int spi_xfer(uint8_t tx)
+{
+	for (int i = 0; i < 100000; i++) {
+		if (((rd32(SBOOT_SPI_CMGP0 + 0x14) >> 6) & 0x1ffu) < 64) {
+			wr32(SBOOT_SPI_CMGP0 + 0x18, tx);
+			for (int j = 0; j < 100000; j++) {
+				if ((rd32(SBOOT_SPI_CMGP0 + 0x14) >> 15) & 0x1ffu) {
+					return (int)(rd32(SBOOT_SPI_CMGP0 + 0x1c) & 0xffu);
+				}
+			}
+			return -1;
+		}
+	}
+	return -1;
+}
+
+static void touch_page(uint32_t addr)
+{
+	touch_cs(0);
+	spi_xfer(0xff);
+	spi_xfer((uint8_t)(addr >> 15));
+	spi_xfer((uint8_t)(addr >> 7));
+	touch_cs(1);
+}
+
+static void touch_read(uint32_t addr, uint8_t *buf, int n)
+{
+	touch_page(addr);
+	touch_cs(0);
+	spi_xfer((uint8_t)(addr & 0x7f));
+	spi_xfer(0);                                    /* the dummy byte */
+	for (int i = 0; i < n; i++) {
+		buf[i] = (uint8_t)spi_xfer(0);
+	}
+	touch_cs(1);
+}
+
+static void touch_write(uint32_t addr, const volatile uint8_t *data, uint32_t n)
+{
+	touch_page(addr);
+	touch_cs(0);
+	spi_xfer((uint8_t)((addr & 0x7f) | 0x80));
+	for (uint32_t i = 0; i < n; i++) {
+		spi_xfer(data[i]);
+	}
+	touch_cs(1);
+}
+
+static void touch_write1(uint32_t addr, uint8_t v)
+{
+	touch_write(addr, &v, 1);
+}
+
+static uint32_t le32(const volatile uint8_t *p)
+{
+	return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static void put4(uint8_t *b, uint32_t v)
+{
+	b[0] = (uint8_t)v;
+	b[1] = (uint8_t)(v >> 8);
+	b[2] = (uint8_t)(v >> 16);
+	b[3] = (uint8_t)(v >> 24);
+}
+
+/* Clocks, USI in SPI mode, pins, the controller: master, mode 0, 8 bits, polled. */
+static void touch_bus(void)
+{
+	/* USI0 stays on the CMGP bus as S-Boot left it (mux 1); divided by 32, the SPI block divides by 4 more */
+	wr32(CMU_TOP_CMGP_BUS, rd32(CMU_TOP_CMGP_BUS) | GATE_ON);
+	wr32(SBOOT_CMU_CMGP + 0x2018, rd32(SBOOT_CMU_CMGP + 0x2018) | GATE_ON);
+	wr32(SBOOT_CMU_CMGP + 0x2040, rd32(SBOOT_CMU_CMGP + 0x2040) | GATE_ON);
+	wr32(SBOOT_CMU_CMGP + 0x1004, rd32(SBOOT_CMU_CMGP + 0x1004) | 1u);
+	wr32(SBOOT_CMU_CMGP + 0x1804, (rd32(SBOOT_CMU_CMGP + 0x1804) & ~0x1fu) | 0x1f);
+	wr32(SBOOT_CMU_CMGP + 0x2044, rd32(SBOOT_CMU_CMGP + 0x2044) | GATE_ON);
+	wr32(SBOOT_CMU_CMGP + 0x2048, rd32(SBOOT_CMU_CMGP + 0x2048) | GATE_ON);
+	wait_ms(1);
+	wr32(SBOOT_SYSREG_CMGP + 0x2000, (rd32(SBOOT_SYSREG_CMGP + 0x2000) & ~7u) | 2);    /* SW_CONF: SPI */
+	wr32(SBOOT_USI_CMGP0 + 4, rd32(SBOOT_USI_CMGP0 + 4) & ~1u);                     /* out of reset */
+	wr32(SBOOT_USI_CMGP0 + 8, (rd32(SBOOT_USI_CMGP0 + 8) & ~4u) | 2);               /* CLKREQ_ON */
+	for (uint64_t b = 0; b < 0x60; b += 0x20) {                                     /* gpm0/1/2-0: SPI */
+		wr32(SBOOT_PINCTRL_CMGP + b, (rd32(SBOOT_PINCTRL_CMGP + b) & ~0xfu) | 2);
+	}
+	wr32(SBOOT_PINCTRL_CMGP + CMGP_GPIO + 4, rd32(SBOOT_PINCTRL_CMGP + CMGP_GPIO + 4) | 1u);
+	wr32(SBOOT_PINCTRL_CMGP + CMGP_GPIO, (rd32(SBOOT_PINCTRL_CMGP + CMGP_GPIO) & ~0xfu) | 1);
+	wr32(SBOOT_SPI_CMGP0 + 0x00, 1u << 5);
+	wait_ms(1);
+	wr32(SBOOT_SPI_CMGP0 + 0x00, 0);
+	wr32(SBOOT_SPI_CMGP0 + 0x08, 0);
+	wr32(SBOOT_SPI_CMGP0 + 0x0c, 0);                /* the controller's own chip select active as well */
+	wr32(SBOOT_SPI_CMGP0 + 0x10, 0);
+	wr32(SBOOT_SPI_CMGP0 + 0x24, 0x1f);
+	wr32(SBOOT_SPI_CMGP0 + 0x24, 0);
+	wr32(SBOOT_SPI_CMGP0 + 0x00, 3);                /* transmit and receive on */
+}
+
+static int is_nvt_fw(const volatile uint8_t *fw, uint64_t len)
+{
+	for (uint64_t i = len / 4096; i > 0; i--) {
+		const volatile uint8_t *t = fw + i * 4096 - 3;
+
+		if ((t[0] == 'N' && t[1] == 'V' && t[2] == 'T') || (t[0] == 'M' && t[1] == 'O' && t[2] == 'D')) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* 0 once the firmware runs; less than 0 otherwise. */
+static int touch_start(const volatile uint8_t *fw, uint64_t len)
+{
+	struct { uint32_t bin, sram, size, crc; } p[NVT_MAX_PART];
+	uint32_t end = le32(fw), info = 0, n, ovly;
+	uint8_t b[16], en;
+	int ok = 0;
+
+	touch_bus();
+	touch_read(NVT_TRIM_ID, b, 6);
+	kv("touch id", (uint64_t)b[3] << 16 | (uint64_t)b[4] << 8 | b[5]);
+	if (!is_nvt_fw(fw, len)) {
+		return -1;
+	}
+	for (uint32_t pos = 0x30; pos < end; pos += 0x10) {
+		info++;
+	}
+	ovly = (fw[0x28] & 0x10) ? (fw[0x28] & 0x0f) : 0;
+	n = 2 + ovly + info;
+	if (n > NVT_MAX_PART) {
+		return -2;
+	}
+	for (uint32_t i = 0; i < n; i++) {
+		if (i < 2) {
+			p[i].bin = le32(fw + i * 12);
+			p[i].sram = le32(fw + 4 + i * 12);
+			p[i].size = le32(fw + 8 + i * 12);
+			p[i].crc = le32(fw + 0x18 + i * 4);
+		} else {
+			uint32_t o = i < 2 + info ? 0x30 + 0x10 * (i - 2) : p[1].bin + 0x10 * (i - 2 - info);
+
+			p[i].sram = le32(fw + o);
+			p[i].size = le32(fw + o + 4);
+			p[i].bin = le32(fw + o + 8);
+			p[i].crc = le32(fw + o + 12);
+		}
+		if ((uint64_t)p[i].bin + p[i].size + 1 > len) {
+			return -3;
+		}
+	}
+	touch_write1(NVT_SWRST_N8, 0x69);               /* the bootloader's reset */
+	wait_ms(5);
+	touch_write1(NVT_SPI_RD_FAST, 0x00);
+	for (uint32_t i = 0; i < n; i++) {
+		if (p[i].size) {
+			touch_write(p[i].sram, fw + p[i].bin, p[i].size + 1);
+		}
+	}
+	put4(b, p[0].sram);
+	touch_write(NVT_ILM_DES, b, 3);
+	put4(b, p[0].size);
+	touch_write(NVT_ILM_LENGTH, b, 2);
+	put4(b, p[0].crc);
+	touch_write(NVT_G_ILM_CHECKSUM, b, 4);
+	put4(b, p[1].sram);
+	touch_write(NVT_DLM_DES, b, 3);
+	put4(b, p[1].size);
+	touch_write(NVT_DLM_LENGTH, b, 2);
+	put4(b, p[1].crc);
+	touch_write(NVT_G_DLM_CHECKSUM, b, 4);
+	touch_read(NVT_BLD_CRC_EN, &en, 1);
+	touch_write1(NVT_BLD_CRC_EN, en | 0x80);
+	touch_write1(NVT_EVENT_BUF | 0x60, 0x00);
+	touch_write1(NVT_EVENT_BUF | 0x50, 0xae);
+	touch_write1(NVT_BOOT_RDY, 1);
+	wait_ms(5);
+	for (int r = 0; r < 50 && !ok; r++) {
+		wait_ms(10);
+		touch_read(NVT_EVENT_BUF | 0x60, b, 6);
+		ok = b[0] >= 0xa0 && b[0] <= 0xaf;
+	}
+	kv("reset state", b[0]);
+	return ok ? 0 : -4;
+}
+
+/* The firmware at the ramdisk's end, if mkboot.py put one there: started, and touchscreen=3 for the kernel. */
+static void touch_step(uint64_t rd_start, uint64_t length, volatile char *line)
+{
+	const volatile uint8_t *tr = (const volatile uint8_t *)(rd_start + length - 16);
+	static const char tag[8] = { 'N', 'V', 'T', 'F', 'W', 'X', 'C', '5' };
+	static const char arg[] = " touchscreen=3";
+	uint32_t size;
+	int r, at = 0;
+
+	if (length <= 16) {
+		return;
+	}
+	for (int i = 0; i < 8; i++) {
+		if (tr[i] != tag[i]) {
+			return;
+		}
+	}
+	size = le32(tr + 8);
+	if (size == 0 || size >= length - 16) {
+		return;
+	}
+	out("touch firmware: ");
+	kv("size", size);
+	r = touch_start(tr - size, size);
+	kv("result", (uint64_t)(int64_t)r);
+	out("\n");
+	if (r != 0) {
+		return;
+	}
+	while (at < BOOT_LINE_LENGTH && line[at]) {
+		at++;
+	}
+	if (at + (int)sizeof(arg) <= BOOT_LINE_LENGTH) {
+		for (int i = 0; i < (int)sizeof(arg); i++) {
+			line[at + i] = arg[i];
+		}
+	}
+}
+#endif /* SBOOT_TOUCH_NT36525 */
+
 extern void watcher_entry(void);
 extern uint64_t sboot_smc(uint64_t function, uint64_t a1, uint64_t a2, uint64_t a3);
 
@@ -830,6 +1105,9 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 			}
 		}
 	}
+#if defined(SBOOT_TOUCH_NT36525)
+	touch_step(rd_start, length, ba->commandLine);
+#endif
 	ba->video.v_baseAddr = SBOOT_FB_BASE;
 	ba->video.v_display = verbose ? 0 : 1;          /* 0: the kernel's text console; 1: the system draws */
 	ba->video.v_rowBytes = SBOOT_FB_PITCH;

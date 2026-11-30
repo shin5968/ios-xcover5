@@ -20,6 +20,15 @@ get() { python3 "$ROOT/tools/boards.py" get "$BOARD" "$1"; }
 	done
 	dbg=$(cd "$ROOT" && python3 -c "import sys; sys.path.insert(0, 'tools'); import boards; s, b = boards.load(); print(hex(s[b['$BOARD']['soc']].get('blocks', {}).get('cpu_debug', 0)))")
 	[ "$dbg" = 0x0 ] || echo "#define SBOOT_CPU_DEBUG  ${dbg}ULL"
+	# the touch controller's firmware step, on a board that lists touch-nt36525: the SoC's blocks it needs
+	(cd "$ROOT" && python3 -c "
+import sys; sys.path.insert(0, 'tools'); import boards
+s, b = boards.load(); board = b['$BOARD']; blocks = s[board['soc']].get('blocks', {})
+if 'touch-nt36525' in board.get('features', []):
+    print('#define SBOOT_TOUCH_NT36525  1')
+    for k in ('cmu_top', 'cmu_cmgp', 'sysreg_cmgp', 'usi_cmgp0', 'pinctrl_cmgp', 'spi_cmgp0'):
+        print('#define SBOOT_%s  %#xULL' % (k.upper(), blocks[k]))
+")
 	v=$(get sboot.panic_log 2>/dev/null) && echo "#define SBOOT_PANIC_LOG  ${v}ULL"
 	v=$(get sboot.gic_dist 2>/dev/null) && echo "#define SBOOT_GIC_DIST  ${v}ULL"
 	for key in watcher_mpidr watched_cores cpu_debug_stride key_voldown key_voldown_bit key_volup key_volup_bit; do

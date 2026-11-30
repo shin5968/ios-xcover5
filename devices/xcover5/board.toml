@@ -8,7 +8,7 @@ soc = "exynos850"
 # Empty until each driver has been seen to work in THIS kernel on the phone (docs/porting.md's rule).
 # What the old tree had working, in the order to bring it over (docs/xcover5.md):
 #   emmc-dwmmc, touch-nt36525, keys-xcover5, pmic-s2mpu12, battery-s2mu106, gpu-mali-g52-exynos, wifi-scsc
-features = ["emmc-dwmmc"]               # being tried (boot2): the root on USERDATA
+features = ["emmc-dwmmc", "touch-nt36525"]   # touch: the loader starts its firmware (TOUCH_FW=), the kernel reads it
 
 # S-Boot starts the BOOT partition's kernel (our loader, loader/sboot/) at EL1 with the MMU off and a
 # device tree; nothing of Android runs.

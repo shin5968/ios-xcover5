@@ -226,6 +226,7 @@ hakios_input_init(void)
 	mtk_camera_init();
 	mtk_battery_init();
 	exynos_s2mu106_init();
+	exynos_nt36525_init();
 }
 
 /* One transaction at a time on the PMIC wrapper (mtk_camera.c, mtk_keys.c, mtk_connsys.c each drive its WACS2 channel by hand). */

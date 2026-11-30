@@ -27,7 +27,7 @@
 | 타이머 | 26 MHz, 물리 타이머 INTID 30(S8에서 가상 타이머는 보조 코어마다 CNTVOFF가 달라 못 씀) | 부팅 인자 `phys_timer=1`: `machine_routines.c`가 CNTPCT/CNTP_*, 사용자 영역 타임베이스는 NONE(커널에 물음), GICv2는 PPI 30 | **완료, 폰 시험 전** |
 | 화면 | `SweetFramebuffer.cpp`(S-Boot fb 0xfa000000, 720x1480, 기준 폰 크기로 축소) | `MiniIOMobileFramebuffer.cpp`(boot_args video의 선형 fb, `fbscale`/`fbfit`) | 할 일 (DECON 비디오 모드 = 그냥 쓰면 됨) |
 | eMMC | `a5xelte_emmc.c`(DWMMC PIO, DMA는 `xc5dma=1`) + CACHE 읽기 | `bsd/dev/exynos_dwmmc.c`(새로 씀, 사실은 옛 드라이버의 측정): PIO, 512블록/명령, GPT에서 USERDATA, 쓰기는 `emmcwrite=1`만. `mtk_emmc_root()`가 넘김. 기능 `emmc-dwmmc` | **작성, 폰 시험 전** |
-| 터치 | `a5xelte_touch.c` XCOVER5 부분(NT36525, SPI 폴링) + 로더의 펌웨어 업로드 | `bsd/dev/exynos_nt36525.c` → `/dev/hakios-touch`(`hakios_input.c`의 `touch_post`), 로더 쪽은 `loader/sboot/` | 할 일 |
+| 터치 | `a5xelte_touch.c` XCOVER5 부분(NT36525, SPI 폴링) + 로더의 펌웨어 업로드 | `bsd/dev/exynos_nt36525.c` → `/dev/hakios-touch`(`hakios_input.c`의 `touch_post`), 로더 쪽은 `loader/sboot/` | 작성(boot23, 폰 시험 전) |
 | 키 | `a5xelte_keys.c`(ALIVE 핀) | `bsd/dev/exynos_keys.c`, 기능 `keys-xcover5` | 할 일 |
 | PMIC/RTC | `tools/xcover5/xc5_pmic.c`(ACPM, RTC 읽기·쓰기, `xc5epoch`) | 거의 그대로 `bsd/dev/exynos_acpm_pmic.c`, 주소는 `acpm_mbox`/`acpm_sram` | 할 일 (쉬움) |
 | 배터리 | `SweetBattery`: 고정 100 % | mtk-helio `hakios_battery.c` + `HakiosBattery.cpp`(그대로) + **새 `bsd/dev/exynos_s2mu106.c`**(I2C0, 연료계 0x3b, 충전기 0x3d, 읽기만) | **작성 완료, 빌드·폰 시험 전** |
