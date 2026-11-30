@@ -175,6 +175,11 @@
 
   **boot11**(커널 CI 46398202711, `cpus=4`): `build/images/xc5-helio-boot11.tar`(SHA256 `2510950f...c137a781`).
 
+- **boot11 결과(사진)**: `gic: v2: SGIs that reach the kernel: 0x00ff; signal 0, stop 1` → SGI 0~7 모두 도착, SGI 가설은 아님.
+  여전히 32초 정지(`copy 43, 32 s`, containermanager의 minisandbox 15/16 직후), `[stall]` 없음(모든 CPU 타이머 인터럽트 없음).
+  사용자 요청: 부팅 중 콘솔이 보여 진행/정지를 구분하게. → **화면 오른쪽 위 초 카운터**(ramlog 스레드가 1초마다 부트 프레임버퍼에
+  직접 그림, 화면 서버 위에도; `beat=0`이면 끔) + 이미지에 `-v`.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.

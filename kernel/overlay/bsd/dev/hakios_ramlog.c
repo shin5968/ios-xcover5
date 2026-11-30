@@ -122,11 +122,62 @@ hakios_ramlog_tick(int cpu, uint64_t pc, uint64_t lr, int user)
 	os_atomic_store(&reporting, 0, release);
 }
 
+/*
+ * A sign of life on the panel (boot-arg beat=0 leaves it out): the seconds since boot, drawn by this
+ * thread straight into the boot framebuffer's top right corner once a second, over whatever the
+ * system draws there. While the number goes up the kernel runs; when it stops, the kernel has stopped.
+ */
+static volatile uint32_t *beat_fb;
+static uint32_t beat_pitch, beat_width;
+static const uint8_t beat_digits[10][5] = {     /* 3 x 5, bit 2 the leftmost column */
+	{ 7, 5, 5, 5, 7 }, { 2, 6, 2, 2, 7 }, { 7, 1, 7, 4, 7 }, { 7, 1, 7, 1, 7 }, { 5, 5, 7, 1, 1 },
+	{ 7, 4, 7, 1, 7 }, { 7, 4, 7, 5, 7 }, { 7, 1, 1, 1, 1 }, { 7, 5, 7, 5, 7 }, { 7, 5, 7, 1, 7 },
+};
+#define BEAT_SCALE      4
+#define BEAT_ROWS       (7 * BEAT_SCALE)
+
+static void
+beat_draw(uint64_t seconds)
+{
+	char text[8];
+	int len = snprintf(text, sizeof(text), "%llu", seconds % 100000);
+	uint32_t cell = 4 * BEAT_SCALE, x0;
+
+	if (beat_fb == NULL || len <= 0) {
+		return;
+	}
+	x0 = beat_width - (uint32_t)(len + 1) * cell;
+	for (uint32_t y = 0; y < BEAT_ROWS; y++) {
+		for (uint32_t x = x0 - cell / 2; x < beat_width; x++) {
+			uint32_t color = 0xff000000u;
+			int i = (int)((x - x0) / cell), col = (int)((x - x0) % cell) / BEAT_SCALE, row = (int)y / BEAT_SCALE - 1;
+
+			if (x >= x0 && i < len && col < 3 && row >= 0 && row < 5 &&
+			    (beat_digits[text[i] - '0'][row] & (4 >> col))) {
+				color = 0xff40ff40u;
+			}
+			beat_fb[y * (beat_pitch / 4) + x] = color;
+		}
+	}
+}
+
 static void
 ramlog_thread(__unused void *arg, __unused wait_result_t wr)
 {
+	uint32_t beat = 1;
+	uint64_t hz = gPEClockFrequencyInfo.timebase_frequency_hz;
+
+	PE_parse_boot_argn("beat", &beat, sizeof(beat));
+	if (beat && PE_state.video.v_baseAddr != 0 && PE_state.video.v_depth == 32 &&
+	    PE_state.video.v_width >= 200 && PE_state.video.v_rowBytes >= PE_state.video.v_width * 4) {
+		beat_pitch = (uint32_t)PE_state.video.v_rowBytes;
+		beat_width = (uint32_t)PE_state.video.v_width;
+		beat_fb = (volatile uint32_t *)ml_io_map((vm_offset_t)PE_state.video.v_baseAddr,
+		    round_page((vm_size_t)beat_pitch * BEAT_ROWS));
+	}
 	for (;;) {
 		ramlog_copy();
+		beat_draw(hz ? mach_absolute_time() / hz : 0);
 		delay_for_interval(1000, NSEC_PER_MSEC);
 	}
 }
