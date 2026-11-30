@@ -241,6 +241,12 @@
 
   **boot19v**(커널 CI 46411263816, `-v cpus=4`): `build/images/xc5-helio-boot19v.tar`.
 
+- **boot19v 결과(사진)**: 네 코어 모두 **노크(SGI 3)를 못 받음**. 마지막 끔: cpu0 `processor_idle+0x178`, cpu1·3 `ast_taken_user+0x24c`,
+  cpu2 `turnstile_update_inheritor_priority_chain+0x44`. → 일부는 사용자 모드로 돌아간 뒤인데도 인터럽트 불가 → 커널 안 교착만으로는 설명 안 됨.
+  남은 후보: 코어들이 EL3(보안 펌웨어)에 잡힘(SError→EL3 등; PC 샘플링 금지와 맞음) 또는 4코어 동시 부하 때 전원·클럭 문제.
+  RAM 상위(0x8E0000000~) 가설: 예약 메모리 없음, Android도 사용 → 약함.
+  경계 찾기(커널 그대로): `build/images/xc5-helio-boot20-cpu2.tar`, `xc5-helio-boot20-cpu3.tar`.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
