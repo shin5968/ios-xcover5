@@ -16,6 +16,7 @@
  * file's hakios_ramlog_init as it is in memory, to take the slide from.
  */
 #include <kern/clock.h>
+#include <kern/cpu_number.h>
 #include <os/atomic_private.h>
 #include <kern/thread.h>
 #include <libkern/libkern.h>
@@ -40,6 +41,17 @@ static struct {
 	int user;
 } ticks[STALL_CPUS];
 void hakios_ramlog_tick(int cpu, uint64_t pc, uint64_t lr, int user);
+/* interrupts between processors each one has taken (gic_v2_irq.c) */
+static uint64_t ipis[STALL_CPUS];
+void hakios_ramlog_ipi(int cpu);
+
+void
+hakios_ramlog_ipi(int cpu)
+{
+	if (cpu >= 0 && cpu < STALL_CPUS) {
+		ipis[cpu]++;
+	}
+}
 void hakios_ramlog_init(void);
 
 static void
@@ -47,7 +59,7 @@ ramlog_copy(void)
 {
 	struct msgbuf *mb = msgbufp;
 	uint32_t room = zone_size - 12, n = 0;
-	char tail[64];
+	char tail[200];
 	int len;
 
 	if (mb == NULL || mb->msg_bufc == NULL || mb->msg_size <= 0) {
@@ -66,8 +78,10 @@ ramlog_copy(void)
 		}
 	}
 	copies++;
-	len = snprintf(tail, sizeof(tail), "\n[ramlog: copy %llu, %llu s after boot]\n", copies,
-	    mach_absolute_time() / (gPEClockFrequencyInfo.timebase_frequency_hz ? gPEClockFrequencyInfo.timebase_frequency_hz : 1));
+	len = snprintf(tail, sizeof(tail), "\n[ramlog: copy %llu, %llu s after boot, on cpu %d; timer interrupts %llu %llu %llu %llu, "
+	    "signals %llu %llu %llu %llu]\n", copies,
+	    mach_absolute_time() / (gPEClockFrequencyInfo.timebase_frequency_hz ? gPEClockFrequencyInfo.timebase_frequency_hz : 1),
+	    cpu_number(), ticks[0].count, ticks[1].count, ticks[2].count, ticks[3].count, ipis[0], ipis[1], ipis[2], ipis[3]);
 	for (int i = 0; i < len && n < room; i++) {
 		zone[12 + n++] = (uint8_t)tail[i];
 	}

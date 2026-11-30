@@ -75,6 +75,7 @@ static uint32_t gic_sgi_signal = 0, gic_sgi_stop = 1;
 extern bool ml_timer_physical;              /* machine_routines.c */
 /* bsd/dev/hakios_ramlog.c: where each processor was when its timer last fired, for a stall's report */
 extern void hakios_ramlog_tick(int cpu, uint64_t pc, uint64_t lr, int user);
+extern void hakios_ramlog_ipi(int cpu);
 
 static vm_offset_t gicd_base, gicc_base;
 static uint32_t gic_timer_intid = GIC_INTID_VTIMER;
@@ -299,6 +300,7 @@ gic_irq_handler(__unused void *target, __unused void *refCon, __unused void *nub
 			getCpuDatap()->cpu_decrementer = -1; /* Large */
 			rtclock_intr(TRUE);
 		} else if (intid < 16 && intid == GIC_SGI_SIGNAL) {
+			hakios_ramlog_ipi(cpu);
 			cpu_signal_handler();
 		} else if (intid < 16 && intid == GIC_SGI_STOP) {
 			psci_smp_stop_here();

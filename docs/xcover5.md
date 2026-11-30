@@ -188,6 +188,12 @@
 
   **boot12v**(커널 CI 46401285278, `-v cpus=4`, 초 카운터 + 감시 코어): `build/images/xc5-helio-boot12v.tar`.
 
+- **boot12v 결과(사진)**: 초 카운터 35에서 멈춤. 콘솔 마지막 줄이 `MiniIOMobileFramebuffer: MobileGestaltHelper[34] selector 28 …`에서
+  줄 중간 끊김(selector 8·28은 값만 돌려주는 단순 코드라 원인 아님). 감시 코어: cpu0~3 `prsr 0x281`(전원 켜짐, halt 아님; 첫 회 0x20b),
+  PC는 0(EPMAD: Samsung 보안 설정이 외부 PC 샘플링 막음) → PC로는 못 봄. `[stall]` 역시 없음.
+  가설: 모든 코어가 WFI에서 깨울 타이머를 못 받음(보조 코어 물리 타이머 PPI 30 미도착?) 또는 인터럽트 끈 채 대기. 가르려고 로그 꼬리 줄에
+  코어별 타이머 인터럽트 수·신호(IPI) 수·복사한 코어 번호를 넣음.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
