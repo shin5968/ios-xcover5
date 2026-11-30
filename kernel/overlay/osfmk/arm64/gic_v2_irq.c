@@ -147,7 +147,9 @@ gic_v2_idle_note(void)
 	}
 	gic_idle_count[cpu]++;
 	slots[17 + cpu * 2] = (uint64_t)rd(gicc_base, GICC_RPR) << 32 | rd(gicc_base, GICC_HPPIR);
-	slots[18 + cpu * 2] = (uint64_t)gic_idle_count[cpu] << 32 | (uint32_t)gic_active_iar[cpu];
+	/* low half: the acknowledged, unended interrupt [15:0], GICC_CTLR [23:16], GICC_PMR [31:24] */
+	slots[18 + cpu * 2] = (uint64_t)gic_idle_count[cpu] << 32 | ((uint32_t)gic_active_iar[cpu] & 0xffffu) |
+	    (rd(gicc_base, GICC_CTLR) & 0xffu) << 16 | (rd(gicc_base, GICC_PMR) & 0xffu) << 24;
 }
 
 static inline void

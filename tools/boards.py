@@ -97,7 +97,7 @@ BOARD_SCHEMA = {
               'wifi_shmem': (A, False), 'wifi_shmem_size': (X, False), 'panic_log': (A, False),
               'panic_log_size': (X, False), 'smp_trampoline': (A, False),
               'key_voldown': (A, False), 'key_voldown_bit': (D, False), 'key_volup': (A, False), 'key_volup_bit': (D, False),
-              'watcher_mpidr': (X, False), 'watched_cores': (D, False), 'cpu_debug_stride': (X, False)},
+              'watcher_mpidr': (X, False), 'gic_dist': (A, False), 'watched_cores': (D, False), 'cpu_debug_stride': (X, False)},
     'boot': {'android_device': (S, False), 'cpus': (D, False), 'bootargs': (LIST, False), 'seconds': (D, False)},
 }
 

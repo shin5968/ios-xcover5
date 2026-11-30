@@ -595,9 +595,36 @@ void __attribute__((noreturn)) sboot_watcher(void)
 				zone_text(" idles ");
 				zone_hex(idle >> 32);
 				zone_text(" active ");
-				zone_hex(idle & 0xffffffffu);
+				zone_hex(idle & 0xffffu);
+				zone_text(" gicc_ctlr ");
+				zone_hex((idle >> 16) & 0xffu);
+				zone_text(" pmr ");
+				zone_hex((idle >> 24) & 0xffu);
 				zone_text("\n");
 			}
+#if defined(SBOOT_GIC_DIST)
+			/* the distributor, shared by all: on, and which shared interrupts are enabled, pending, active */
+			zone_text("gicd ctlr ");
+			zone_hex(rd32(SBOOT_GIC_DIST + 0x000));
+			zone_text(" typer ");
+			zone_hex(rd32(SBOOT_GIC_DIST + 0x004));
+			zone_text("\n enabled");
+			for (uint32_t n = 1; n < 8; n++) {
+				zone_text(" ");
+				zone_hex(rd32(SBOOT_GIC_DIST + 0x100 + 4 * n));
+			}
+			zone_text("\n pending");
+			for (uint32_t n = 1; n < 8; n++) {
+				zone_text(" ");
+				zone_hex(rd32(SBOOT_GIC_DIST + 0x200 + 4 * n));
+			}
+			zone_text("\n active");
+			for (uint32_t n = 1; n < 8; n++) {
+				zone_text(" ");
+				zone_hex(rd32(SBOOT_GIC_DIST + 0x300 + 4 * n));
+			}
+			zone_text("\n");
+#endif
 		}
 		__asm__ volatile("dsb sy" ::: "memory");
 	}
