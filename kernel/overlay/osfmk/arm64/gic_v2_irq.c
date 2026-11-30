@@ -55,6 +55,8 @@
 #define GICC_BPR                0x08
 #define GICC_IAR                0x0c
 #define GICC_EOIR               0x10
+#define GICC_RPR                0x14        /* the running priority: 0xff with nothing active */
+#define GICC_HPPIR              0x18        /* the highest pending interrupt */
 
 /*
  * The two interrupts between processors are whichever SGIs reach the kernel: the secure firmware may
@@ -101,6 +103,7 @@ static struct gic_spi gic_spi[GIC_SPI_MOST];
 static decl_simple_lock_data(, gic_spi_lock);
 
 bool gic_v2_probe(void);
+void gic_v2_idle_note(void);
 void gic_v2_irq_cpu_init(void);
 void gic_v2_irq_quiesce(void);
 void gic_v2_irq_cpu_shutdown(void);
@@ -116,6 +119,35 @@ static inline uint32_t
 rd(vm_offset_t base, uint32_t off)
 {
 	return *(volatile uint32_t *)(base + off);
+}
+
+/*
+ * Right before a processor waits for an interrupt (cpu_idle()): its CPU interface's state, into the
+ * slots after the masked/unmasked addresses (osfmk/arm/machine_routines_common.c, hakios_irqoff), for
+ * the S-Boot loader's watcher to read after a stall: two words a processor from slot 17 on -- the running
+ * priority and the highest pending interrupt, then how many times it went idle and the interrupt it had
+ * acknowledged and not ended (0: none). A processor that waits with a running priority of 0xa0 can be
+ * woken by nothing of that priority: its timer and the signals.
+ */
+extern volatile uint64_t *hakios_irqoff;
+static uint32_t gic_idle_count[MAX_CPUS];
+
+void
+gic_v2_idle_note(void)
+{
+	volatile uint64_t *slots = hakios_irqoff;
+	int cpu;
+
+	if (gicc_base == 0 || slots == NULL) {
+		return;
+	}
+	cpu = cpu_number();
+	if (cpu < 0 || cpu >= 4) {
+		return;
+	}
+	gic_idle_count[cpu]++;
+	slots[17 + cpu * 2] = (uint64_t)rd(gicc_base, GICC_RPR) << 32 | rd(gicc_base, GICC_HPPIR);
+	slots[18 + cpu * 2] = (uint64_t)gic_idle_count[cpu] << 32 | (uint32_t)gic_active_iar[cpu];
 }
 
 static inline void

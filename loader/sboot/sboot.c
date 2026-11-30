@@ -564,6 +564,22 @@ void __attribute__((noreturn)) sboot_watcher(void)
 				zone_hex(rd64(slots + core * 16 + 8));
 				zone_text("\n");
 			}
+			/* as each went to sleep last (gic_v2_idle_note): running priority, highest pending, idles, active */
+			for (uint32_t core = 0; core < SBOOT_WATCHED_CORES && core < 4; core++) {
+				uint64_t gic = rd64(slots + (17 + core * 2) * 8), idle = rd64(slots + (18 + core * 2) * 8);
+
+				zone_text("cpu");
+				zone_hex(core);
+				zone_text(" asleep: rpr ");
+				zone_hex(gic >> 32);
+				zone_text(" hppir ");
+				zone_hex(gic & 0xffffffffu);
+				zone_text(" idles ");
+				zone_hex(idle >> 32);
+				zone_text(" active ");
+				zone_hex(idle & 0xffffffffu);
+				zone_text("\n");
+			}
 		}
 		__asm__ volatile("dsb sy" ::: "memory");
 	}

@@ -372,6 +372,20 @@ diff --git a/osfmk/arm64/cpu.c b/osfmk/arm64/cpu.c
  		platform_cache_idle_enter();
  #endif
  
+@@ -583,6 +588,13 @@ cpu_idle(void)
+ #if defined(APPLETYPHOON)
+ 		// <rdar://problem/15827409> CPU1 Stuck in WFIWT Because of MMU Prefetch
+ 		typhoon_prepare_for_wfi();
++#endif
++#if defined(GENERIC_GIC_V3_IRQ)
++		{
++			/* the CPU interface's state as this processor goes to sleep (gic_v2_irq.c; nothing on a GICv3) */
++			extern void gic_v2_idle_note(void);
++			gic_v2_idle_note();
++		}
+ #endif
+ 		__builtin_arm_dsb(DSB_SY);
+ #if HAS_RETENTION_STATE
 diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
 --- a/osfmk/arm64/machine_routines.c
 +++ b/osfmk/arm64/machine_routines.c

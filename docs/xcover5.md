@@ -205,6 +205,12 @@
 
   **boot14v**(커널 CI 46404817220, `-v cpus=4`): `build/images/xc5-helio-boot14v.tar`. 커널 Mach-O는 CI 산출물에 있음(심볼 풀이용).
 
+- **boot14v 결과(사진)**: 네 코어 모두 마지막 인터럽트 끔 = `thread_block_reason+0x38`(슬라이드 0, `hakios_ramlog_init` 0xfffffff007472aec),
+  마지막 켬 = cpu0 `waitq_assert_wait64+0xc4`, cpu1·2 `lck_mtx_lock_contended+0x5bc`, cpu3 `Call_continuation+0x34`.
+  idle 경로는 DAIFClr로 직접 켜서 기록이 안 남음 → **네 코어 모두 정상적으로 idle(WFI)에 들어가 다시 깨어나지 못함**으로 해석.
+  가설: EOI 안 된 인터럽트가 남아 실행 우선순위가 0xA0에 걸려 같은 우선순위(타이머·신호)가 막힘. 조치: `cpu_idle()`이 WFI 직전
+  `gic_v2_idle_note()`로 GICC_RPR·HPPIR·idle 횟수·처리 중 IAR을 칸 17~24에 적고, 감시 코어가 `cpuN asleep: rpr … hppir … idles … active …`로 씀.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
