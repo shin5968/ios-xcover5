@@ -261,6 +261,11 @@
   메모리가 적었거나 그 영역 페이지가 덜 쓰여서로 추정. 정확한 나쁜 주소와 이유(보안 영역·TZASC 등)는 아직 모름.
   조치: `[sboot] xnu_size = 0x44000000`(기본값; 로더 상한도 이 값). 더 키우려면 로더를 다시 빌드하고 `MEM=`으로 나눠 찾기.
   **boot22**(콘솔 없음, `cpus=4`, 같은 로더·커널): `build/images/xc5-helio-boot22.tar`(SHA256 `6b80a54e...e3fbdc4`). 볼 것: 홈 화면이 콘솔 없이 깨끗한지.
+- **터치(boot23)**: 로더가 NT36525 펌웨어(`research/fw/nt36525_xcover5.bin`, 순정 vendor, 저장소에 안 넣음; `TOUCH_FW=`)를
+  USI_CMGP0 SPI로 올리고 돌면 `touchscreen=3`을 붙임(옛 로더와 같은 순서), 커널 `exynos_nt36525.c`가 10 ms마다 이벤트 버퍼를 읽어
+  `/dev/hakios-touch`로. CI 46418975096. `build/images/xc5-helio-boot23.tar`(콘솔 없음, SHA256 `f7c2deeb...7c469b6`),
+  `xc5-helio-boot23v.tar`(`-v`, `b8a2f2b7...30446f7`), 둘 다 `cpus=4 touch_log=1`. 볼 것: 로더 화면 `touch id 0x256503`, `result 0`,
+  `reset state 0xa?`; 커널 `nt36525: chip ...`; 화면을 눌러 잠금 해제·앱 실행.
 
 ## 다음 행동
 
