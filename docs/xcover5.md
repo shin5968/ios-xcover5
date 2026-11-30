@@ -213,6 +213,12 @@
 
   **boot15v**(커널 CI 46406344883, `-v cpus=4`): `build/images/xc5-helio-boot15v.tar`.
 
+- **boot15v 결과(사진)**: 잠들 때 네 코어 모두 `rpr 0xff hppir 0x3ff active 0`(GIC 깨끗), idles 0xb76~0xc9c. → EOI 가설 틀림.
+  정상으로 WFI에 들어갔는데 이후 타이머가 못 깨움. DT의 arch timer `use-clocksource-only`(Samsung은 깨우기용으로 Exynos MCT 사용),
+  첫 감시의 `prsr 0x20b/0x28b`(SPD: 코어가 전원이 꺼졌던 적 있음) → **모든 코어가 WFI면 클러스터/코어가 저전력으로 내려가 arch timer로
+  못 깨는 것**으로 추정. 시험 **boot16v**: 커널 그대로 + `wfi=0`(XNU 기본 인자: idle에서 WFI 안 함, 바쁜 대기),
+  `build/images/xc5-helio-boot16v.tar`. 멈춤이 사라지면 확정 → 정식 해결은 MCT를 깨우는 타이머로 쓰기 또는 PMU 설정.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
