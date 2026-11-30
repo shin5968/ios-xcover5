@@ -246,6 +246,13 @@
   남은 후보: 코어들이 EL3(보안 펌웨어)에 잡힘(SError→EL3 등; PC 샘플링 금지와 맞음) 또는 4코어 동시 부하 때 전원·클럭 문제.
   RAM 상위(0x8E0000000~) 가설: 예약 메모리 없음, Android도 사용 → 약함.
   경계 찾기(커널 그대로): `build/images/xc5-helio-boot20-cpu2.tar`, `xc5-helio-boot20-cpu3.tar`.
+- **boot20 결과(사진 2장, 2026-11-30)**: 2코어·3코어도 정지(초 카운터 약 41·44). 마지막 화면은 4코어 때와 같은 단계
+  (backboardd `StartWindowServer`·`[Backlight] Instantiating BrightnessSystem`, `mg_test`, `ps -A`). → 코어 수가 아니라
+  **SMP면 이 부팅 단계에서 멈춤**(코어가 적으면 그 단계에 늦게 닿을 뿐). 1코어는 같은 단계를 지나도 멀쩡(boot4v 2분+).
+  옛 트리(다른 커널)는 같은 폰에서 4·8코어로 홈 화면까지 갔는데 RAM은 `0x8a2800000` + 1 GiB였음. 지금은 뱅크 끝 `0x900000000`까지
+  (1.46 GiB) → 옛 트리가 한 번도 안 쓴 `0x8e2800000~0x900000000`이 시험 대상(순정 DT에 그 영역 예약은 없지만 확인 안 된 차이).
+  조치: 로더가 커널 RAM 크기를 ADT `/chosen/dram-size`에서 읽음(`[sboot] xnu_size`가 상한), `mkadt.py --mem`·`mkimage.sh MEM=`.
+  로더를 다시 빌드하지 않고 RAM만 줄인 이미지를 만들 수 있음. 다음 이미지: `MEM=0x44000000`(1.06 GiB, 16 KB 페이지 유지), `cpus=4`.
 
 ## 다음 행동
 

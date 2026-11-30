@@ -123,7 +123,7 @@ def nvram_image():
     return bytes(image)
 
 
-def build(board_name, cpus=None, seed=None, ramdisk1=False):
+def build(board_name, cpus=None, seed=None, ramdisk1=False, mem=None):
     socs, all_boards = boards.load()
     if board_name not in all_boards:
         raise SystemExit(f'mkadt.py: no board {board_name!r} (devices/*/board.toml)')
@@ -137,6 +137,8 @@ def build(board_name, cpus=None, seed=None, ramdisk1=False):
     ident = identity(ROOT / 'loader/identity.h')
     serial = os.environ.get('XNU_SERIAL', 'HAKIOS0000000000')
     timebase = TIMEBASE_DEFAULT
+    if mem is not None and not 0x40000000 < mem <= sboot['xnu_size']:
+        raise SystemExit(f'mkadt.py: --mem {mem:#x}: more than 1 GiB (or 4 KB pages) and at most [sboot] xnu_size')
 
     w = Writer()
     w.begin('device-tree')
@@ -154,7 +156,7 @@ def build(board_name, cpus=None, seed=None, ramdisk1=False):
     w.s('darwin-board', board_name)
     w.prop('random-seed', seed or os.urandom(64))
     w.u64('dram-base', sboot['xnu_base'])
-    w.u64('dram-size', sboot['xnu_size'])
+    w.u64('dram-size', mem or sboot['xnu_size'])     # the loader takes the kernel's RAM from here
     w.u32('debug-enabled', 1)
     w.u32('display-scale', 2)
     w.u32('display-rotation', 0)
@@ -258,8 +260,10 @@ def main():
     ap.add_argument('--cpus', type=int, help='how many cores the tree offers (default: [boot] cpus, else all)')
     ap.add_argument('--seed', help='the random seed, 64 bytes in hex (default: random)')
     ap.add_argument('--ramdisk1', action='store_true', help='a /chosen/memory-map "RAMDisk1" for the loader to fill in')
+    ap.add_argument('--mem', type=lambda v: int(v, 0),
+                    help="the kernel's RAM from [sboot] xnu_base, less than [sboot] xnu_size (default: all of it)")
     a = ap.parse_args()
-    blob = build(a.board, a.cpus, bytes.fromhex(a.seed) if a.seed else None, a.ramdisk1)
+    blob = build(a.board, a.cpus, bytes.fromhex(a.seed) if a.seed else None, a.ramdisk1, a.mem)
     a.out.write_bytes(blob)
     print(f'{a.out}: {len(blob)} bytes')
 

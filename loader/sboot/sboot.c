@@ -320,6 +320,27 @@ static int adt_set_reg(uint64_t dt, uint64_t size, const char *name, uint64_t a,
 	return 0;
 }
 
+/* The 8-byte property NAME in the device tree at dt: its value, or 0 when there is none. */
+static uint64_t adt_get_u64(uint64_t dt, uint64_t size, const char *name)
+{
+	uint32_t n = 0;
+
+	while (name[n]) {
+		n++;
+	}
+	for (uint64_t p = dt; p + 36 + 8 <= dt + size; p += 4) {
+		const volatile char *s = (const volatile char *)p;
+		uint32_t i;
+
+		for (i = 0; i < n && s[i] == name[i]; i++) {
+		}
+		if (i == n && s[n] == 0 && rd32(p + 32) == 8) {
+			return rd32(p + 36) | (uint64_t)rd32(p + 40) << 32;
+		}
+	}
+	return 0;
+}
+
 static uint64_t pa_of(uint64_t va)
 {
 	return SBOOT_XNU_BASE + (va - KERNEL_VIRT_BASE);
@@ -715,9 +736,21 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 		return fail("the kernel is not a 64-bit Mach-O");
 	}
 
+	/*
+	 * The kernel's RAM: the device tree's /chosen/dram-size (tools/sboot/mkadt.py --mem), at most the
+	 * board's [sboot] xnu_size -- a smaller one for a test needs no other loader.
+	 */
+	uint64_t mem = adt_get_u64(adt.data, adt.size, "dram-size");
+
+	if (mem == 0 || mem > SBOOT_XNU_SIZE || (mem & (PAGE_SIZE - 1)) != 0) {
+		mem = SBOOT_XNU_SIZE;
+	}
+	kv("RAM", mem);
+	out("\n");
+
 	/* the previous system's data is in this RAM; the kernel takes it as clean */
 	out("zeroing the kernel's RAM ...");
-	zero(SBOOT_XNU_BASE, SBOOT_XNU_SIZE);
+	zero(SBOOT_XNU_BASE, mem);
 	out(" done\n");
 
 	uint32_t ncmds = rd32(kernel.data + 16);
@@ -732,7 +765,7 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 			uint64_t vmaddr = rd64(lc + 24), vmsize = rd64(lc + 32), fileoff = rd64(lc + 40), filesize = rd64(lc + 48);
 
 			if (vmsize != 0) {
-				if (vmaddr < KERNEL_VIRT_BASE || vmaddr - KERNEL_VIRT_BASE + vmsize > SBOOT_XNU_SIZE ||
+				if (vmaddr < KERNEL_VIRT_BASE || vmaddr - KERNEL_VIRT_BASE + vmsize > mem ||
 				    filesize > vmsize || fileoff + filesize > kernel.size) {
 					return fail("a segment of the kernel does not fit");
 				}
@@ -759,7 +792,7 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 	if (payload_find(rd_start, length, "ramdisk", &ramdisk)) {
 		rd_pa = dt_pa;
 		rd_size = (ramdisk.size + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
-		if (rd_pa + rd_size > SBOOT_XNU_BASE + SBOOT_XNU_SIZE) {
+		if (rd_pa + rd_size > SBOOT_XNU_BASE + mem) {
 			return fail("no room for the ramdisk");
 		}
 		copy(rd_pa, ramdisk.data, ramdisk.size);
@@ -769,7 +802,7 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 		out("\n");
 	}
 	ba_pa = (dt_pa + adt.size + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
-	if (ba_pa + PAGE_SIZE > SBOOT_XNU_BASE + SBOOT_XNU_SIZE) {
+	if (ba_pa + PAGE_SIZE > SBOOT_XNU_BASE + mem) {
 		return fail("no room for the device tree");
 	}
 	copy(dt_pa, adt.data, adt.size);
@@ -782,8 +815,8 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 	ba->version = 2;
 	ba->virtBase = KERNEL_VIRT_BASE;
 	ba->physBase = SBOOT_XNU_BASE;
-	ba->memSize = SBOOT_XNU_SIZE;
-	ba->memSizeActual = SBOOT_XNU_SIZE;
+	ba->memSize = mem;
+	ba->memSizeActual = mem;
 	ba->topOfKernelData = ba_pa + PAGE_SIZE;
 	ba->deviceTreeP = KERNEL_VIRT_BASE + (dt_pa - SBOOT_XNU_BASE);
 	ba->deviceTreeLength = (uint32_t)adt.size;

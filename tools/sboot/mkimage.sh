@@ -10,10 +10,11 @@
 #   HAKIOS_BOARD=NAME   (default xcover5)    LOADER=Image   a loader built elsewhere (the kernel CI's)
 #   TOUCH_FW=FILE       appended for the loader's touch step
 #   RAMDISK=FILE        the small root image (userland/root.apfs): /dev/md1, as with the root on the flash
+#   MEM=BYTES           the kernel's RAM, less than the board's [sboot] xnu_size (the loader reads it from the tree)
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BOARD=${HAKIOS_BOARD:-xcover5}
-[ $# -ge 3 ] || { sed -n 2,11p "$0" >&2; exit 2; }
+[ $# -ge 3 ] || { sed -n 2,12p "$0" >&2; exit 2; }
 KERNEL=$1 STOCK=$2 OUT=$3
 shift 3
 ARGS="$*"
@@ -22,7 +23,7 @@ CPUS=$(printf '%s\n' $ARGS | sed -n 's/^cpus=//p' | tail -1)
 WORK=$ROOT/build/sboot/$BOARD
 mkdir -p "$WORK"
 
-python3 "$ROOT/tools/sboot/mkadt.py" "$BOARD" "$WORK/device-tree.adt" ${CPUS:+--cpus "$CPUS"} ${RAMDISK:+--ramdisk1}
+python3 "$ROOT/tools/sboot/mkadt.py" "$BOARD" "$WORK/device-tree.adt" ${CPUS:+--cpus "$CPUS"} ${RAMDISK:+--ramdisk1} ${MEM:+--mem "$MEM"}
 python3 "$ROOT/loader/mkpayload.py" -o "$WORK/payload.bin" kernel="$KERNEL" adt="$WORK/device-tree.adt" 	${RAMDISK:+ramdisk="$RAMDISK"} --cmdline "$ARGS"
 if [ -z "$LOADER" ]; then
 	HAKIOS_BOARD=$BOARD "$ROOT/loader/sboot/build.sh"
