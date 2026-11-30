@@ -44,7 +44,9 @@
 #define GICD_ITARGETSR(n)       (0x800 + (n))
 #define GICD_ICFGR(n)           (0xc00 + 4 * (n))
 #define GICD_SGIR               0xf00
+#define GICD_SGIR_SELF          (2u << 24)  /* TargetListFilter: the requesting processor only */
 #define GICD_CPENDSGIR(n)       (0xf10 + 4 * (n))
+#define GICD_SPENDSGIR(n)       (0xf20 + 4 * (n))
 
 #define GICC_CTLR               0x00
 #define GICC_CTLR_ENABLE        (1u << 0)
@@ -54,8 +56,15 @@
 #define GICC_IAR                0x0c
 #define GICC_EOIR               0x10
 
-#define GIC_SGI_SIGNAL          0
-#define GIC_SGI_STOP            1
+/*
+ * The two interrupts between processors are whichever SGIs reach the kernel: the secure firmware may
+ * keep some in Group 0 for itself (Samsung's EL3 on the Exynos phones), and an SGI of Group 0 sent from
+ * here is dropped without a word -- a signal that never arrives, a processor that waits for it for ever.
+ * gic_v2_irq_cpu_init() tries them all on the boot processor and takes the first two that arrive.
+ */
+static uint32_t gic_sgi_signal = 0, gic_sgi_stop = 1;
+#define GIC_SGI_SIGNAL          gic_sgi_signal
+#define GIC_SGI_STOP            gic_sgi_stop
 #define GIC_INTID_VTIMER        27
 #define GIC_INTID_PTIMER        30          /* the EL1 (non-secure) physical timer */
 #define GIC_INTID_SPI_MIN       32
@@ -289,9 +298,9 @@ gic_irq_handler(__unused void *target, __unused void *refCon, __unused void *nub
 			}
 			getCpuDatap()->cpu_decrementer = -1; /* Large */
 			rtclock_intr(TRUE);
-		} else if (intid == GIC_SGI_SIGNAL) {
+		} else if (intid < 16 && intid == GIC_SGI_SIGNAL) {
 			cpu_signal_handler();
-		} else if (intid == GIC_SGI_STOP) {
+		} else if (intid < 16 && intid == GIC_SGI_STOP) {
 			psci_smp_stop_here();
 		} else if (intid >= GIC_INTID_SPI_MIN && gic_spi_handle(intid)) {
 			/* a driver's */
@@ -375,6 +384,36 @@ gic_v2_irq_cpu_init(void)
 			panic("gic: v2: cannot map the distributor and the CPU interface");
 		}
 		gic_timer_intid = ml_timer_physical ? GIC_INTID_PTIMER : GIC_INTID_VTIMER;
+		{
+			/* which SGIs reach us: each one sent to this processor, its pending bit read back (RAZ for Group 0) */
+			uint32_t reach = 0, found = 0, picked[2] = { 0, 1 };
+
+			for (uint32_t sgi = 0; sgi < 16; sgi++) {
+				uint32_t shift = (sgi % 4) * 8;
+
+				wr(gicd_base, GICD_CPENDSGIR(sgi / 4), 0xffu << shift);
+				__builtin_arm_dsb(DSB_SY);
+				wr(gicd_base, GICD_SGIR, GICD_SGIR_SELF | sgi);
+				__builtin_arm_dsb(DSB_SY);
+				for (int spin = 0; spin < 1000; spin++) {
+					if (rd(gicd_base, GICD_SPENDSGIR(sgi / 4)) & (0xffu << shift)) {
+						reach |= 1u << sgi;
+						break;
+					}
+				}
+				wr(gicd_base, GICD_CPENDSGIR(sgi / 4), 0xffu << shift);
+				if ((reach & (1u << sgi)) && found < 2) {
+					picked[found++] = sgi;
+				}
+			}
+			__builtin_arm_dsb(DSB_SY);
+			if (found == 2) {
+				gic_sgi_signal = picked[0];
+				gic_sgi_stop = picked[1];
+			}
+			kprintf("gic: v2: SGIs that reach the kernel: 0x%04x; signal %u, stop %u%s\n", reach, gic_sgi_signal,
+			    gic_sgi_stop, found == 2 ? "" : " (fewer than two arrive: the defaults, which may not)");
+		}
 	} else if (cpu < MAX_CPUS && gic_target[cpu].mask != 0) {
 		return;
 	}

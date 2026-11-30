@@ -167,6 +167,12 @@
   - **boot10**(커널 CI 46395942808, 9a와 같은 인자 `cpus=4`): `build/images/xc5-helio-boot10.tar`(SHA256 `0a4ec0e6...5389f4`).
     볼 것: 로그 첫 페이지 끝의 `[stall: …]`와 `cpu0~3:` 줄.
 
+- **boot10 결과(사진)**: 33.69초(PMRD 줄 뒤)에 정지, `[stall]` 줄이 **하나도 없음** → 정지 뒤 4개 CPU 모두 타이머 인터럽트를 못 받음
+  (인터럽트를 끈 채 멈춤). 화면 설정 전에 멈춤. idle은 그냥 WFI라 무관. 가설: **SGI 0이 Samsung EL3의 Group 0이라 커널이 보낸
+  신호(cpu_signal)가 버려짐** → 응답을 기다리는 코어가 멈추고 다른 코어들이 잠금에 걸림. 옛 트리는 신호에 SGI 1을 썼음(`SGI1 verified`).
+  조치: gic_v2가 부팅 때 SGI 0~15를 자기에게 보내 pending 비트로 도달 여부를 보고(Group 0은 RAZ) 처음 두 개를 신호·정지로 씀.
+  로그: `gic: v2: SGIs that reach the kernel: 0x…; signal N, stop M`.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
