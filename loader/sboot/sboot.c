@@ -455,6 +455,113 @@ static void __attribute__((noreturn)) show_previous_log(void)
 }
 #endif
 
+#if defined(SBOOT_WATCHER_MPIDR) && defined(SBOOT_CPU_DEBUG) && defined(SBOOT_WATCHED_CORES) && \
+    defined(SBOOT_CPU_DEBUG_STRIDE) && defined(SBOOT_KEY_VOLDOWN)
+/*
+ * The watcher: a core the kernel does not use ([sboot] watcher_mpidr), started before the kernel, which
+ * stays in this loader with its MMU off and looks at the kernel's log zone once a second. The kernel
+ * puts its copy count at +4 (bsd/dev/hakios_ramlog.c); when that has not moved for 3 s, the watcher reads
+ * where each watched core is through its external debug registers (EDPCSR, the sampled PC; EDPRSR, its
+ * power and halt state) and appends that to the zone, every 3 s, up to eight times. The next boot's log
+ * viewer shows it. It never writes to the kernel, nor to anything but the zone.
+ */
+#define EDPCSR_LO           0x0a0
+#define EDPCSR_HI           0x0ac
+#define EDPRSR              0x314
+#define EDLAR               0xfb0
+
+extern void watcher_entry(void);
+extern uint64_t sboot_smc(uint64_t function, uint64_t a1, uint64_t a2, uint64_t a3);
+
+static void zone_text(const char *s)
+{
+	volatile struct log_zone *z = (volatile struct log_zone *)SBOOT_LOG_KERNEL;
+	uint32_t n = z->size;
+
+	while (*s && n < SBOOT_LOG_SIZE - 12) {
+		z->data[n++] = (uint8_t)*s++;
+	}
+	z->size = n;
+}
+
+static void zone_hex(uint64_t v)
+{
+	char b[19];
+	int n = 0;
+
+	b[n++] = '0';
+	b[n++] = 'x';
+	for (int shift = 60; shift >= 0; shift -= 4) {
+		unsigned d = (unsigned)(v >> shift) & 15;
+		if (d || n > 2 || shift == 0) {
+			b[n++] = (char)(d < 10 ? '0' + d : 'a' + d - 10);
+		}
+	}
+	b[n] = 0;
+	zone_text(b);
+}
+
+void __attribute__((noreturn)) sboot_watcher(void)
+{
+	volatile struct log_zone *z = (volatile struct log_zone *)SBOOT_LOG_KERNEL;
+	uint32_t last = 0, same = 0, reports = 0;
+
+	for (;;) {
+		uint32_t copies = z->start;
+
+		wait_ms(1000);
+		if (z->sig != LOG_SIG || copies == 0 || copies != last) {
+			last = copies;
+			same = 0;
+			continue;
+		}
+		if (++same < 3 || same % 3 != 0 || reports >= 8) {
+			continue;
+		}
+		reports++;
+		zone_text("\n[watcher, a core outside the kernel: no copy for ");
+		zone_hex(same);
+		zone_text(" s after copy ");
+		zone_hex(copies);
+		zone_text("]\n");
+		for (uint32_t core = 0; core < SBOOT_WATCHED_CORES; core++) {
+			uint64_t base = SBOOT_CPU_DEBUG + core * (uint64_t)SBOOT_CPU_DEBUG_STRIDE;
+			uint32_t prsr;
+
+			*(volatile uint32_t *)(base + EDLAR) = 0xc5acce55u;
+			__asm__ volatile("dsb sy" ::: "memory");
+			prsr = rd32(base + EDPRSR);
+			zone_text("cpu");
+			zone_hex(core);
+			zone_text(" prsr ");
+			zone_hex(prsr);
+			zone_text(" pc");
+			if (prsr & 1) {                 /* PU: powered up, its PC can be sampled */
+				for (int i = 0; i < 4; i++) {
+					uint32_t lo = rd32(base + EDPCSR_LO), hi = rd32(base + EDPCSR_HI);
+
+					zone_text(" ");
+					zone_hex((uint64_t)hi << 32 | lo);
+				}
+			} else {
+				zone_text(" (powered down)");
+			}
+			zone_text("\n");
+		}
+		__asm__ volatile("dsb sy" ::: "memory");
+	}
+}
+
+static void start_watcher(void)
+{
+	uint64_t status = sboot_smc(0xc4000003u, SBOOT_WATCHER_MPIDR, (uint64_t)&watcher_entry, 0);
+
+	kv("watcher core", SBOOT_WATCHER_MPIDR);
+	kv("PSCI CPU_ON", status);
+	out("\n");
+}
+#endif
+
 uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 {
 #if defined(SBOOT_KEY_VOLDOWN) && defined(SBOOT_KEY_VOLUP)
@@ -601,6 +708,19 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 	for (int i = 0; i < BOOT_LINE_LENGTH && ba->commandLine[i]; i++) {
 		putc_(ba->commandLine[i]);
 	}
+#if defined(SBOOT_WATCHER_MPIDR) && defined(SBOOT_CPU_DEBUG) && defined(SBOOT_WATCHED_CORES) && \
+    defined(SBOOT_CPU_DEBUG_STRIDE) && defined(SBOOT_KEY_VOLDOWN)
+	{
+		/* the previous boot's log is not this one's: the watcher must not take it for a kernel that stopped */
+		volatile struct log_zone *kz = (volatile struct log_zone *)SBOOT_LOG_KERNEL;
+
+		kz->sig = 0;
+		kz->start = 0;
+		kz->size = 0;
+		out("\n");
+		start_watcher();
+	}
+#endif
 	fg = 0xff40ff40u;
 	out("\nstarting the kernel\n");
 	return pa_of(entry_va);

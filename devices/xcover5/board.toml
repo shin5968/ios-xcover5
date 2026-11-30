@@ -31,6 +31,9 @@ key_voldown = 0x11850024            # GPA1_DAT (pinctrl_alive): volume down is g
 key_voldown_bit = 0
 key_volup = 0x11850004              # GPA0_DAT: volume up is gpa0-7
 key_volup_bit = 7
+watcher_mpidr = 0x10000             # cluster 1's first core (not the kernel's with cpus=4) watches it: when the
+watched_cores = 4                   # log stops for 3 s, it reads cores 0-3's PC through their debug registers
+cpu_debug_stride = 0x100000         # (coresight dbg_base: 0x16410000, 0x16510000, ...) into the log
 panic_log = 0xb0200000              # the kernel's panic log ("pram"), in the low bank S-Boot leaves alone
 panic_log_size = 0x80000
 smp_trampoline = 0xb0100000         # Samsung's EL3 keeps 32 bits of CPU_ON's entry (the older tree's S8 finding):

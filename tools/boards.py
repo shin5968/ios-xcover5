@@ -74,7 +74,7 @@ SOC_SCHEMA = {
         # Samsung Exynos (soc/exynos850.toml)
         'exynos_pmu', 'cmu_top', 'cmu_peri', 'cmu_cmgp', 'cmu_g3d', 'pinctrl_alive', 'pinctrl_cmgp', 'pinctrl_peri',
         'sysreg_cmgp', 'usi_cmgp0', 'spi_cmgp0', 'i2c0', 'dwmmc0', 'decon0', 'acpm_mbox', 'acpm_sram',
-        'wlbt_mbox', 'wlbt_remap', 'wlbt_boot_cfg', 'wlbt_dbus_baaw', 'wlbt_pbus_baaw')},
+        'wlbt_mbox', 'wlbt_remap', 'wlbt_boot_cfg', 'wlbt_dbus_baaw', 'wlbt_pbus_baaw', 'cpu_debug')},
     'cpufreq': {'armpll_big_con1': (X, True), 'big_mhz': (D, True)},
 }
 BOARD_SCHEMA = {
@@ -96,7 +96,8 @@ BOARD_SCHEMA = {
               'initrd_low': (A, True), 'initrd_high': (A, True), 'system_partition': (S, True),
               'wifi_shmem': (A, False), 'wifi_shmem_size': (X, False), 'panic_log': (A, False),
               'panic_log_size': (X, False), 'smp_trampoline': (A, False),
-              'key_voldown': (A, False), 'key_voldown_bit': (D, False), 'key_volup': (A, False), 'key_volup_bit': (D, False)},
+              'key_voldown': (A, False), 'key_voldown_bit': (D, False), 'key_volup': (A, False), 'key_volup_bit': (D, False),
+              'watcher_mpidr': (X, False), 'watched_cores': (D, False), 'cpu_debug_stride': (X, False)},
     'boot': {'android_device': (S, False), 'cpus': (D, False), 'bootargs': (LIST, False), 'seconds': (D, False)},
 }
 

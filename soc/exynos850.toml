@@ -6,7 +6,7 @@ description = "Samsung Exynos 850 (S5E3830)"
 
 [platform]
 io_base = 0x02000000                # one window, from ACPM's SRAM ...
-io_size = 0x13000000                # ... to the end of the WLBT blocks (0x15000000)
+io_size = 0x15000000                # ... to the cores' debug registers (coresight, up to 0x17000000)
 gic_dist = 0x12a01000               # /interrupt-controller@12a00000 (arm,cortex-a15-gic = GIC-400): reg, first entry
 gic_cpu = 0x12a02000                # ... second entry: the CPU interface
 gic_version = "v2"
@@ -40,3 +40,4 @@ wlbt_remap = 0x14c50000             # syscon wlbt_remap
 wlbt_boot_cfg = 0x14c60000          # syscon boot_cfg: the WLBT boot configuration
 wlbt_dbus_baaw = 0x14c20000         # DBUS BAAW: WLBT's window onto shared DRAM
 wlbt_pbus_baaw = 0x14c30000         # PBUS BAAW: its window onto the mailboxes
+cpu_debug = 0x16410000              # /coresight (samsung,exynos-coresight): dbg_base, core 0's external debug (EDPCSR +0xa0)

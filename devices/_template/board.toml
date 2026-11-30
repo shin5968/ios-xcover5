@@ -59,6 +59,9 @@ features = []
 # key_voldown_bit = 0               # while the loader starts, volume down shows the previous boot's kernel log
 # key_volup = 0x11850004            # ([sboot] log_kernel); volume up and down page through it
 # key_volup_bit = 7
+# watcher_mpidr = 0x10000           # a core the kernel does not use, which the loader starts to watch it from
+# watched_cores = 4                 # outside: when the kernel's log stops for 3 s it reads where the first
+# cpu_debug_stride = 0x100000       # watched_cores cores are (EDPCSR at soc cpu_debug + core x stride)
 # panic_log = 0xb0200000            # the kernel's panic log (the tree's "pram"), outside its RAM, kept over a reboot
 # panic_log_size = 0x80000
 

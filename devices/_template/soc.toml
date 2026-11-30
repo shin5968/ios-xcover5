@@ -28,7 +28,7 @@ description = "MediaTek ... (MT0000)"
 # camsys, smi_larb3, seninf, camsv0, camsv1: soc/mt6768.toml shows each with its node.
 # Samsung Exynos: exynos_pmu, cmu_top, cmu_peri, cmu_cmgp, cmu_g3d, pinctrl_alive, pinctrl_cmgp,
 # pinctrl_peri, sysreg_cmgp, usi_cmgp0, spi_cmgp0, i2c0, dwmmc0, decon0, acpm_mbox, acpm_sram, wlbt_mbox,
-# wlbt_remap, wlbt_boot_cfg, wlbt_dbus_baaw, wlbt_pbus_baaw: soc/exynos850.toml shows each with its node.
+# wlbt_remap, wlbt_boot_cfg, wlbt_dbus_baaw, wlbt_pbus_baaw, cpu_debug: soc/exynos850.toml shows each with its node.
 
 # The big cluster's PLL, for a board's big_cores_clock.
 # [cpufreq]

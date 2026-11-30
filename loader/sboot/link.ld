@@ -24,6 +24,9 @@ SECTIONS
     . += 0x8000;
     . = ALIGN(16);
     _stack_top = .;
+    . += 0x2000;
+    . = ALIGN(16);
+    _watcher_stack_top = .;
     _end = .;
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

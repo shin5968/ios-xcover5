@@ -18,7 +18,9 @@ get() { python3 "$ROOT/tools/boards.py" get "$BOARD" "$1"; }
 	for key in xnu_base xnu_size log_loader log_kernel log_size initrd_low initrd_high; do
 		echo "#define SBOOT_$(echo $key | tr a-z A-Z)  $(get sboot.$key)ULL"
 	done
-	for key in key_voldown key_voldown_bit key_volup key_volup_bit; do
+	dbg=$(cd "$ROOT" && python3 -c "import sys; sys.path.insert(0, 'tools'); import boards; s, b = boards.load(); print(hex(s[b['$BOARD']['soc']].get('blocks', {}).get('cpu_debug', 0)))")
+	[ "$dbg" = 0x0 ] || echo "#define SBOOT_CPU_DEBUG  ${dbg}ULL"
+	for key in watcher_mpidr watched_cores cpu_debug_stride key_voldown key_voldown_bit key_volup key_volup_bit; do
 		v=$(get sboot.$key 2>/dev/null) && echo "#define SBOOT_$(echo $key | tr a-z A-Z)  ${v}u"
 	done
 	echo "#define SBOOT_FB_BASE        $(get display.fb_base)ULL"

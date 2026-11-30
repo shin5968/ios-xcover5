@@ -72,7 +72,7 @@ ramlog_copy(void)
 		zone[12 + n++] = (uint8_t)tail[i];
 	}
 	*(volatile uint32_t *)(zone + 0) = RAMLOG_SIG;
-	*(volatile uint32_t *)(zone + 4) = 0;
+	*(volatile uint32_t *)(zone + 4) = (uint32_t)copies;    /* (a watcher outside the kernel sees it go up: loader/sboot) */
 	*(volatile uint32_t *)(zone + 8) = n;
 	__builtin_arm_dsb(0xf);        /* dsb sy */
 	copied = n;
@@ -204,8 +204,8 @@ hakios_ramlog_init(void)
 		return;
 	}
 	zone_size = (uint32_t)reg[1];
-	printf("ramlog: the kernel's log goes to 0x%llx (%u KB) every second; volume down at the next boot shows it\n",
-	    reg[0], zone_size >> 10);
+	printf("ramlog: the kernel's log goes to 0x%llx (%u KB) every second; volume down at the next boot shows it "
+	    "(hakios_ramlog_init at %p, for the slide)\n", reg[0], zone_size >> 10, (void *)&hakios_ramlog_init);
 	ramlog_copy();
 	if (kernel_thread_start(ramlog_thread, NULL, &thread) == KERN_SUCCESS) {
 		thread_deallocate(thread);

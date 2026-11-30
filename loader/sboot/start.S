@@ -59,6 +59,25 @@ entry:
 9:	wfe
 	b	9b
 
+/*
+ * The watcher's way in (sboot.c): a core the kernel does not use, started by PSCI CPU_ON with the MMU
+ * off; its own stack, then sboot_watcher(), which never returns.
+ */
+	.global watcher_entry
+watcher_entry:
+	msr	daifset, #0xf
+	adr	x1, _watcher_stack_top
+	mov	sp, x1
+	bl	sboot_watcher
+7:	wfe
+	b	7b
+
+/* PSCI through the secure monitor: x0 function, x1-x3 arguments; x0 back */
+	.global sboot_smc
+sboot_smc:
+	smc	#0
+	ret
+
 	.macro vent slot
 	.balign	0x80
 	mov	x0, #\slot
