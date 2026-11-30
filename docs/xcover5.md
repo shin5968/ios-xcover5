@@ -173,6 +173,8 @@
   조치: gic_v2가 부팅 때 SGI 0~15를 자기에게 보내 pending 비트로 도달 여부를 보고(Group 0은 RAZ) 처음 두 개를 신호·정지로 씀.
   로그: `gic: v2: SGIs that reach the kernel: 0x…; signal N, stop M`.
 
+  **boot11**(커널 CI 46398202711, `cpus=4`): `build/images/xc5-helio-boot11.tar`(SHA256 `2510950f...c137a781`).
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
