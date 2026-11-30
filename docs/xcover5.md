@@ -219,6 +219,12 @@
   못 깨는 것**으로 추정. 시험 **boot16v**: 커널 그대로 + `wfi=0`(XNU 기본 인자: idle에서 WFI 안 함, 바쁜 대기),
   `build/images/xc5-helio-boot16v.tar`. 멈춤이 사라지면 확정 → 정식 해결은 MCT를 깨우는 타이머로 쓰기 또는 PMU 설정.
 
+- **boot16v 결과(사진, `wfi=0`)**: idles 0(한 번도 WFI 안 함)인데 똑같이 35초 정지 → **WFI 가설도 틀림**. 마지막 끔: cpu0·2·3
+  `thread_block_reason+0x38`, cpu1 `act_set_debug_assert+0x54`; 마지막 켬: `Call_continuation`, `lck_rw_lock_shared+0x50`,
+  `waitq_assert_wait64`, `ipc_mqueue_receive_on_thread_and_unlock+0x208`. → 스케줄러 안(인터럽트 끈 상태)에서 도는 교착.
+  XNU 스핀락은 WFE로 기다림(이벤트 스트림 1µs, CNTVCT 기준, 각 코어 설정됨). 패닉이 났는데 화면에 못 쓴 가능성 확인용:
+  감시 코어가 첫 정지 보고 때 `pram`(0xB0200000)의 embedded panic header("FUNK")가 있으면 패닉 문자열을 로그에 붙임. 로더는 부팅마다 그 magic을 지움.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.

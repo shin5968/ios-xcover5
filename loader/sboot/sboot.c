@@ -519,6 +519,24 @@ void __attribute__((noreturn)) sboot_watcher(void)
 			continue;
 		}
 		reports++;
+#if defined(SBOOT_PANIC_LOG)
+		/* a panic the screen never showed: the kernel's embedded panic log ("pram", struct embedded_panic_header) */
+		if (reports == 1 && rd32(SBOOT_PANIC_LOG) == 0x46554e4bu) {          /* "FUNK" */
+			uint32_t off = rd32(SBOOT_PANIC_LOG + 20), len = rd32(SBOOT_PANIC_LOG + 24);
+			char c[2] = { 0, 0 };
+
+			zone_text("\n[the kernel's panic log (pram):\n");
+			if (off < 0x80000 && len < 0x80000 - off) {
+				for (uint32_t i = 0; i < len && i < 2400; i++) {
+					c[0] = *(volatile char *)(SBOOT_PANIC_LOG + off + i);
+					if (c[0] == '\n' || (c[0] >= 0x20 && c[0] < 0x7f)) {
+						zone_text(c);
+					}
+				}
+			}
+			zone_text("\n]\n");
+		}
+#endif
 		zone_text("\n[watcher, a core outside the kernel: no copy for ");
 		zone_hex(same);
 		zone_text(" s after copy ");
@@ -750,6 +768,9 @@ uint64_t sboot_main(uint64_t fdt, uint64_t el, uint64_t sctlr)
 		kz->sig = 0;
 		kz->start = 0;
 		kz->size = 0;
+#if defined(SBOOT_PANIC_LOG)
+		*(volatile uint32_t *)SBOOT_PANIC_LOG = 0;      /* (an older panic is not this boot's) */
+#endif
 		out("\n");
 		start_watcher();
 	}

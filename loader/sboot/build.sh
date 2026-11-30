@@ -20,6 +20,7 @@ get() { python3 "$ROOT/tools/boards.py" get "$BOARD" "$1"; }
 	done
 	dbg=$(cd "$ROOT" && python3 -c "import sys; sys.path.insert(0, 'tools'); import boards; s, b = boards.load(); print(hex(s[b['$BOARD']['soc']].get('blocks', {}).get('cpu_debug', 0)))")
 	[ "$dbg" = 0x0 ] || echo "#define SBOOT_CPU_DEBUG  ${dbg}ULL"
+	v=$(get sboot.panic_log 2>/dev/null) && echo "#define SBOOT_PANIC_LOG  ${v}ULL"
 	for key in watcher_mpidr watched_cores cpu_debug_stride key_voldown key_voldown_bit key_volup key_volup_bit; do
 		v=$(get sboot.$key 2>/dev/null) && echo "#define SBOOT_$(echo $key | tr a-z A-Z)  ${v}u"
 	done
