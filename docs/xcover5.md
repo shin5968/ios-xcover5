@@ -211,6 +211,8 @@
   가설: EOI 안 된 인터럽트가 남아 실행 우선순위가 0xA0에 걸려 같은 우선순위(타이머·신호)가 막힘. 조치: `cpu_idle()`이 WFI 직전
   `gic_v2_idle_note()`로 GICC_RPR·HPPIR·idle 횟수·처리 중 IAR을 칸 17~24에 적고, 감시 코어가 `cpuN asleep: rpr … hppir … idles … active …`로 씀.
 
+  **boot15v**(커널 CI 46406344883, `-v cpus=4`): `build/images/xc5-helio-boot15v.tar`.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
