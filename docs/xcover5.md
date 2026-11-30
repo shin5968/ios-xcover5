@@ -194,6 +194,9 @@
   가설: 모든 코어가 WFI에서 깨울 타이머를 못 받음(보조 코어 물리 타이머 PPI 30 미도착?) 또는 인터럽트 끈 채 대기. 가르려고 로그 꼬리 줄에
   코어별 타이머 인터럽트 수·신호(IPI) 수·복사한 코어 번호를 넣음.
 
+  **boot13v**(커널 CI 46402796290, `-v cpus=4`): `build/images/xc5-helio-boot13v.tar`. 볼 것: 로그 마지막 `[ramlog: copy N, T s …, on cpu C;
+  timer interrupts a b c d, signals e f g h]` — 보조 코어(b c d)의 타이머 수가 0이면 보조 코어 타이머가 안 들어옴.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
