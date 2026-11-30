@@ -203,6 +203,8 @@
   조치: `ml_set_interrupts_enabled()`가 코어별로 마지막으로 인터럽트를 끈/켠 호출 위치를 로그 영역 끝 256바이트(`hakios_irqoff`)에 적고,
   감시 코어가 정지 뒤 그 값을 `irq off/on by core` 줄로 옮김(`hakios_ramlog_init` 주소도 함께, 슬라이드 계산용).
 
+  **boot14v**(커널 CI 46404817220, `-v cpus=4`): `build/images/xc5-helio-boot14v.tar`. 커널 Mach-O는 CI 산출물에 있음(심볼 풀이용).
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
