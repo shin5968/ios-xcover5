@@ -239,6 +239,8 @@
   조치: **노크** — 감시 코어가 GICD_SGIR로 cpu0~3에 SGI 3을 보내고, 커널 처리기는 SGI 3을 받으면 끼어든 지점의 PC/LR/사용자 여부를
   칸 32~39에 씀(칸 영역 512바이트로). `cpuN knocked: pc … lr … (user|kernel)` 또는 `did not take the knock`.
 
+  **boot19v**(커널 CI 46411263816, `-v cpus=4`): `build/images/xc5-helio-boot19v.tar`.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
