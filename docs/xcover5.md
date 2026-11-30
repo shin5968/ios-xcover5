@@ -155,6 +155,15 @@
   boot4(cpus=1, fbscale 없음)는 로고를 그렸으므로 둘을 나눠 시험: **boot9a**(`cpus=4`, fbscale 없음, `784e6c4b...1fa8f4`),
   **boot9b**(`cpus=1 fbscale=2`, `e40ca747...19d4ee`).
 
+- **boot9a/9b 결과(로그 보관 사진, 2026-11-30)**:
+  - 9a(cpus=4, 1125x2436): 또 32초에 커널 전체 정지(`copy 23, 32 s`), backboardd가 화면을 설정한 직후. → **다중 코어가 원인**.
+  - 9b(cpus=1, fbscale=2): 커널은 133초까지 살아 있음(메모리 보고 `free 681 … available 1348`). 하지만 SpringBoard 메인 스레드가 20초 넘게
+    응답 없음(`!SpringBoard hang … __ulock_wait … ControlCenterServices … BSCollectionFilter … SpringBoard`, 47 s와 97 s), 그동안 lsd가
+    초당 7번 `denied attempt to escape CPU monitor`로 하나뿐인 CPU를 잡음(mtk-helio는 4코어라 무해). → 다중 코어 정지를 먼저 풀어야 함.
+  - 조치: **정지 탐지기**(`hakios_ramlog_tick`, gic_v2의 타이머 인터럽트): CPU마다 마지막 타이머 때의 PC/LR/사용자·커널을 적고, 로그 복사가
+    3초 넘게 멈추면 printf 없이 로그 영역 끝에 `[stall: …]` + `cpuN: ticks, last … ms ago, pc, lr`을 2초마다 씀. 슬라이드는 같이 적힌
+    `hakios_ramlog_init` 주소로 계산.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.

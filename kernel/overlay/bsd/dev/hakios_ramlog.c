@@ -7,8 +7,16 @@
  * first, in the zone format the loader reads: u32 "DBGC", u32 0, u32 the number of bytes, the bytes.
  * Last a line with the seconds since boot, so a reader sees when the copying stopped: a kernel that
  * hangs leaves the log as it was a second before. Nothing else is written; nothing is read back.
+ *
+ * And a stall's report: every processor's timer interrupt notes where that processor was
+ * (hakios_ramlog_tick(), from gic_v2_irq.c). When the copying has not happened for 3 s and some timer
+ * still fires, the notes go straight into the zone after the last copy, every 2 s, without printf
+ * (whose lock a stuck processor may hold): "[stall ...] cpuN: t, pc, lr, user/kernel". A processor
+ * whose note stops advancing has its interrupts off. Kernel addresses are slid: the line gives this
+ * file's hakios_ramlog_init as it is in memory, to take the slide from.
  */
 #include <kern/clock.h>
+#include <os/atomic_private.h>
 #include <kern/thread.h>
 #include <libkern/libkern.h>
 #include <mach/mach_types.h>
@@ -24,6 +32,15 @@ extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
 static volatile uint8_t *zone;
 static uint32_t zone_size;
 static uint64_t copies;
+static volatile uint64_t last_copy, copied, last_report;
+static volatile uint32_t reporting;
+#define STALL_CPUS      8
+static struct {
+	uint64_t t, pc, lr, count;
+	int user;
+} ticks[STALL_CPUS];
+void hakios_ramlog_tick(int cpu, uint64_t pc, uint64_t lr, int user);
+void hakios_ramlog_init(void);
 
 static void
 ramlog_copy(void)
@@ -58,6 +75,51 @@ ramlog_copy(void)
 	*(volatile uint32_t *)(zone + 4) = 0;
 	*(volatile uint32_t *)(zone + 8) = n;
 	__builtin_arm_dsb(0xf);        /* dsb sy */
+	copied = n;
+	last_copy = mach_absolute_time();
+}
+
+/* From each processor's timer interrupt (interrupts off): note it, and report a stall. */
+void
+hakios_ramlog_tick(int cpu, uint64_t pc, uint64_t lr, int user)
+{
+	uint64_t now = mach_absolute_time(), hz = gPEClockFrequencyInfo.timebase_frequency_hz;
+	char line[160];
+	uint32_t n;
+	int len;
+
+	if (zone == NULL || cpu < 0 || cpu >= STALL_CPUS || hz == 0) {
+		return;
+	}
+	ticks[cpu].t = now;
+	ticks[cpu].pc = pc;
+	ticks[cpu].lr = lr;
+	ticks[cpu].user = user;
+	ticks[cpu].count++;
+	if (last_copy == 0 || now - last_copy < 3 * hz || now - last_report < 2 * hz ||
+	    !os_atomic_cmpxchg(&reporting, 0, 1, acquire)) {
+		return;
+	}
+	last_report = now;
+	n = (uint32_t)copied;
+	len = snprintf(line, sizeof(line), "\n[stall: no copy for %llu s, at %llu s; hakios_ramlog_init at %p]\n",
+	    (now - last_copy) / hz, now / hz, (void *)&hakios_ramlog_init);
+	for (int i = 0; i < len && n < zone_size - 12; i++) {
+		zone[12 + n++] = (uint8_t)line[i];
+	}
+	for (int c = 0; c < STALL_CPUS; c++) {
+		if (ticks[c].count == 0) {
+			continue;
+		}
+		len = snprintf(line, sizeof(line), "cpu%d: %llu ticks, last %llu ms ago, pc 0x%llx lr 0x%llx (%s)\n", c,
+		    ticks[c].count, (now - ticks[c].t) * 1000 / hz, ticks[c].pc, ticks[c].lr, ticks[c].user ? "user" : "kernel");
+		for (int i = 0; i < len && n < zone_size - 12; i++) {
+			zone[12 + n++] = (uint8_t)line[i];
+		}
+	}
+	*(volatile uint32_t *)(zone + 8) = n;
+	__builtin_arm_dsb(0xf);
+	os_atomic_store(&reporting, 0, release);
 }
 
 static void
@@ -68,8 +130,6 @@ ramlog_thread(__unused void *arg, __unused wait_result_t wr)
 		delay_for_interval(1000, NSEC_PER_MSEC);
 	}
 }
-
-void hakios_ramlog_init(void);
 
 void
 hakios_ramlog_init(void)

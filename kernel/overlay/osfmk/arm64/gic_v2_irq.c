@@ -64,6 +64,8 @@
 #define GIC_PRIORITY_DEFAULT    0xa0
 
 extern bool ml_timer_physical;              /* machine_routines.c */
+/* bsd/dev/hakios_ramlog.c: where each processor was when its timer last fired, for a stall's report */
+extern void hakios_ramlog_tick(int cpu, uint64_t pc, uint64_t lr, int user);
 
 static vm_offset_t gicd_base, gicc_base;
 static uint32_t gic_timer_intid = GIC_INTID_VTIMER;
@@ -279,6 +281,12 @@ gic_irq_handler(__unused void *target, __unused void *refCon, __unused void *nub
 		}
 		gic_active_iar[cpu] = iar | GIC_IAR_TAKEN;
 		if (intid == gic_timer_intid) {
+			arm_saved_state_t *st = (arm_saved_state_t *)getCpuDatap()->cpu_int_state;
+
+			if (st != NULL) {
+				hakios_ramlog_tick(cpu, get_saved_state_pc(st), get_saved_state_lr(st),
+				    !PSR64_IS_KERNEL(get_saved_state_cpsr(st)));
+			}
 			getCpuDatap()->cpu_decrementer = -1; /* Large */
 			rtclock_intr(TRUE);
 		} else if (intid == GIC_SGI_SIGNAL) {
