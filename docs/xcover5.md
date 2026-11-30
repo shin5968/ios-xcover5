@@ -164,6 +164,9 @@
     3초 넘게 멈추면 printf 없이 로그 영역 끝에 `[stall: …]` + `cpuN: ticks, last … ms ago, pc, lr`을 2초마다 씀. 슬라이드는 같이 적힌
     `hakios_ramlog_init` 주소로 계산.
 
+  - **boot10**(커널 CI 46395942808, 9a와 같은 인자 `cpus=4`): `build/images/xc5-helio-boot10.tar`(SHA256 `0a4ec0e6...5389f4`).
+    볼 것: 로그 첫 페이지 끝의 `[stall: …]`와 `cpu0~3:` 줄.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
