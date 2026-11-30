@@ -232,6 +232,8 @@
   boot16v의 스케줄러 안 정지도 신호를 기다리는 것으로 설명됨. → **GIC가 전달을 통째로 멈춤**으로 추정(GIC를 건드리는 코드는 gic_v2뿐).
   조치: 잠들 때 GICC_CTLR·PMR도 기록, 감시 코어가 GICD_CTLR·TYPER·SPI enable/pending/active(0x100/0x200/0x300 +4..+28) 덤프.
 
+  **boot18v**(커널 CI 46409761770, `-v cpus=4`): `build/images/xc5-helio-boot18v.tar`.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
