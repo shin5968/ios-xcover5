@@ -83,6 +83,7 @@ struct hakios_board {
 		uint64_t exynos_pmu, cmu_top, cmu_peri, cmu_cmgp, cmu_g3d, pinctrl_alive, pinctrl_cmgp, pinctrl_peri;
 		uint64_t sysreg_cmgp, usi_cmgp0, spi_cmgp0, i2c0, dwmmc0, decon0, acpm_mbox, acpm_sram;
 		uint64_t wlbt_mbox, wlbt_remap, wlbt_boot_cfg, wlbt_dbus_baaw, wlbt_pbus_baaw;
+		uint64_t cpu_debug;              /* the cores' external debug registers (core 0's; loader/sboot's watcher) */
 	} blocks;
 
 	/* the panel and the framebuffer LK leaves on it (board: [display]) */
