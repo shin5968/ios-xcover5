@@ -225,6 +225,8 @@
   XNU 스핀락은 WFE로 기다림(이벤트 스트림 1µs, CNTVCT 기준, 각 코어 설정됨). 패닉이 났는데 화면에 못 쓴 가능성 확인용:
   감시 코어가 첫 정지 보고 때 `pram`(0xB0200000)의 embedded panic header("FUNK")가 있으면 패닉 문자열을 로그에 붙임. 로더는 부팅마다 그 magic을 지움.
 
+  **boot17v**(커널 CI 46408315642, `-v cpus=4`): `build/images/xc5-helio-boot17v.tar`.
+
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
