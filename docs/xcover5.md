@@ -296,7 +296,7 @@
   CI 46861190494. `build/images/xc5-helio-boot29.tar`(SHA256 `3ae7e4d0...55365403`), `xc5-helio-boot29v.tar`(`81a617d8...bad3fe135`), 둘 다 `keylog=1`.
 - **boot29 결과(이전 로그 뷰어 사진 2장)**: 볼륨 위/아래 `xc5keys: volume up/down down/up` 정확히 잡힘(45번), 화면 반응 없음 —
   backboardd까지는 HID 소비자 키로 감(inject.c send_button), 오디오 장치가 없어 볼륨 HUD가 안 뜨는 것으로 추정(미확인).
-  전원 키 줄은 0번 → STATUS1 비트 0 아님(PMIC 읽기 8817 실패 0, ACPM 정상). **boot30scan**(`pwrkey_scan=1`, 콘솔 없음):
+  전원 키 줄은 0번 → STATUS1 비트 0 아님(PMIC 읽기 8817 실패 0, ACPM 정상). **boot30scan**(`pwrkey_scan=1 keylog=1`, 콘솔 없음; 사용자: 옛 프로젝트는 볼륨 키 동작 → 볼륨 경로도 같은 로그에서 확인, HakiosAudio·/dev/hakios-audio는 이미지에 있음):
   전원 키를 몇 번 누른 뒤 재부팅 + 볼륨 아래로 이전 로그 → `xc5keys: pmic RR: AA -> BB` 줄로 레지스터/비트 찾기.
   `build/images/xc5-helio-boot30scan.tar`(SHA256 `3aa46ac1...8c4a530`). **boot28**(커널 그대로, 인자 boot27과 같음, 기본 fbfit=0): `build/images/xc5-helio-boot28.tar`(SHA256 `b12c14da...ea64f762`).
 
