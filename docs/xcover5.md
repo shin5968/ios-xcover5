@@ -307,6 +307,9 @@
 - **boot31scan 결과**: 전원 키 누름 = PMIC `1.00` 비트 1 + (1초쯤 누르면) `1.0c` 비트 0, 뗌 = `1.00` 비트 0. boot32(그 두 개만 읽음)는 한 번도 못 잡음,
   볼륨 아래는 잡힘. → 스캔처럼 블록 0·1의 0x00-0x3f를 매번 다 읽도록 바꿈(안 읽은 인터럽트 레지스터가 막는 것으로 추정).
   **boot33**(CI 46869211391, `buttons=3 keylog=1`): `build/images/xc5-helio-boot33.tar`.
+- **boot33/boot33scan 결과**: 전원 키(PMIC 스캔에 변화 0)도, XCover 키(GPA0-5)도 아무 줄 없음. 볼륨 아래만 잡힘. boot31scan의 `1.00`/`1.0c` 변화는
+  USB 충전기 신호였던 것으로 추정(1.0c 비트 4도 같이 바뀜). **boot34scan**(CI 46876193673, `keylog=2 pwrkey_scan=2`): ALIVE GPIO 뱅크
+  GPA0-4·GPQ0의 CON/DAT/PUD를 처음 한 번, DAT 변화마다 기록 → XCover 키가 어느 핀인지. `build/images/xc5-helio-boot34scan.tar`.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
