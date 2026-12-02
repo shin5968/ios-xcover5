@@ -253,8 +253,7 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 						continue;
 					}
 					if (scan && tick < 6000 && (((uint8_t)x ^ last[b][r]) & ~quiet) != 0) {
-						printf("xc5keys: pmic %u.%02x: %02x -> %02x
-", b, r, last[b][r], x);
+						printf("xc5keys: pmic %u.%02x: %02x -> %02x\n", b, r, last[b][r], x);
 					}
 					last[b][r] = (uint8_t)x;
 					if (b == 1 && r == 0 && (x & 0x02)) {
