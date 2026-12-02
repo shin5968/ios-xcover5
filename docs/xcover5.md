@@ -278,6 +278,11 @@
   (기존과 같음, 무해), 메모리 줄 `free 0 ... available 780 MB`. 이 영상엔 검은 화면 장면이 없음(아직 로고 단계에서 끝남).
   **boot25**(커널·로더는 boot24와 같음, `+autounlock=0`, `touch_log` 뺌): `build/images/xc5-helio-boot25.tar`(SHA256 `91bcfb54...5f331ec`, 콘솔 없음),
   `xc5-helio-boot25v.tar`(`3ceae48e...5c8770fa`).
+- **boot25 결과(사진, 2026-12-02)**: 홈 화면, 검은 화면 건은 사용자가 넘김. 좌우 비율이 안 맞음 — 독 오른쪽 끝이 잘림.
+  원인: fbfit=1(넓은 패널) 분기가 그리기 시작 위치만 18 옮기고 `fFillWidth`(프레임을 늘리는 폭)는 720 그대로 → 여전히 가로로 늘어나고
+  오른쪽 37열이 잘림. 수정 0903409: `fFillWidth = 683`. 사용자 요청 "옛 프로젝트처럼" = 옛 트리도 683x1480 가운데, 좌우 18·19 검은 띠.
+  **boot26**(CI 46856670236, boot25와 같은 인자): `build/images/xc5-helio-boot26.tar`(SHA256 `090a8566...2d709d0f`),
+  `xc5-helio-boot26v.tar`(`84d1a078...6cb22ec`).
 
 ## 다음 행동
 
