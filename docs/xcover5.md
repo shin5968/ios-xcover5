@@ -272,6 +272,12 @@
   조치: `fbfit=1`이 넓은 패널도 처리(높이 전체, 가운데 683 폭, 좌우 검은 띠 18), 터치도 같은 띠로 좌표 변환. 보드 `[boot] bootargs`에 `fbfit=1`.
   **boot24**(CI 46852857675, `cpus=4 fbfit=1 touch_log=1`): `build/images/xc5-helio-boot24.tar`(SHA256 `531a8262...9add7d696`, 콘솔 없음),
   `xc5-helio-boot24v.tar`(`-v`, `cdba5ad4...9ba38e7`). 볼 것: 비율, 터치 위치, 검은 화면 직전 콘솔(24v 영상).
+- **boot24v 결과(영상 20261202_184504, 74초 분량, 카운터 약 180초까지)**: 잠금화면이 안 나오는 원인은
+  `inject_sb.c`의 자동 잠금 해제(터치 없는 폰을 위해 부팅 10초 뒤 `unlockUIFromSource:`; 콘솔 `hakios: unlock: asked`).
+  boot-arg `autounlock=0`이면 끔 → 보드 `[boot] bootargs`에 추가. 콘솔은 `lsd[33] denied attempt to escape CPU monitor` 도배
+  (기존과 같음, 무해), 메모리 줄 `free 0 ... available 780 MB`. 이 영상엔 검은 화면 장면이 없음(아직 로고 단계에서 끝남).
+  **boot25**(커널·로더는 boot24와 같음, `+autounlock=0`, `touch_log` 뺌): `build/images/xc5-helio-boot25.tar`(SHA256 `91bcfb54...5f331ec`, 콘솔 없음),
+  `xc5-helio-boot25v.tar`(`3ceae48e...5c8770fa`).
 
 ## 다음 행동
 

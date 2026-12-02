@@ -57,4 +57,4 @@ design_uah = 3000000
 [boot]
 android_device = "xcover5"
 cpus = 8
-bootargs = ["emmc_root=1", "fbfit=1"]
+bootargs = ["emmc_root=1", "fbfit=1", "autounlock=0"]
