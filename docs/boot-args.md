@@ -8,7 +8,7 @@ beside the code, so the file named in each heading has the full explanation.
 - Pass them in `XNU_ARGS="..."` to `tools/xnu-cycle.sh`, or for good in the board file's `[boot] bootargs`.
 - An argument that is not given leaves its feature off unless the text says otherwise: drivers of a phone's
   hardware do nothing until asked.
-- 23 arguments have no comment naming them yet and show "—". To document one, write a comment with
+- 22 arguments have no comment naming them yet and show "—". To document one, write a comment with
   `name=` in it next to where it is read, then run `make docs`.
 - Apple's own boot arguments (`debug=`, `serial=`, `-v` ...) work as in any XNU and are not listed.
 
@@ -277,7 +277,7 @@ beside the code, so the file named in each heading has the full explanation.
 
 | Argument | What the source says |
 | --- | --- |
-| `fbfit` | — |
+| `fbfit` | With fbfit=1 the picture keeps its proportions: on this panel, wider for its height than the reference phone's screen, it has the panel's whole height and is PICTURE_W wide in the middle, black bands at the sides (a finger on a band counts as the picture's edge). |
 | `touch_log` | panel), touch_log=1 to log every landing and lifting. |
 | `touchscreen` | Boot-args: touchscreen=3 (the loader's), fbfit as the display driver has it (where the picture sits on the panel), touch_log=1 to log every landing and lifting. |
 

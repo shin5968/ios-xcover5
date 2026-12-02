@@ -583,6 +583,22 @@ IOMobileFramebuffer::start(IOService * provider)
 		IOLog("MiniIOMobileFramebuffer: the picture keeps its proportions: %u of the panel's %u rows, from row %u\n",
 		    fit, fPanelHeight, (fPanelHeight - fit) / 2);
 		fPanelHeight = fit;
+	} else if (gFBFit == 1 && fHeight != 0 && (uint64_t) fPanelWidth * fHeight > (uint64_t) fWidth * fPanelHeight + fHeight) {
+		/*
+		 * A panel wider for its height (the XCover5's 720 x 1480 is 2.06 tall to the reference phone's 2.17): the
+		 * picture at the panel's whole height and its own proportions, black bands at the sides
+		 * (bsd/dev/exynos_nt36525.c places fingers the same way).
+		 */
+		uint32_t fit = (uint32_t) ((uint64_t) fPanelHeight * fWidth / fHeight), left = (fPanelWidth - fit) / 2;
+
+		for (uint32_t y = 0; y < fPanelHeight; y++) {
+			bzero(fBase + (size_t) y * fRowBytes, (size_t) left * 4);
+			bzero(fBase + (size_t) y * fRowBytes + (size_t) (left + fit) * 4, (size_t) (fPanelWidth - left - fit) * 4);
+		}
+		fBase += (size_t) left * 4;
+		IOLog("MiniIOMobileFramebuffer: the picture keeps its proportions: %u of the panel's %u columns, from column %u\n",
+		    fit, fPanelWidth, left);
+		fPanelWidth = fit;
 	}
 	if (gFBScale != 0 && gFBScale != kFBDefaultScale) {
 		static const char * const places[][2] = { { "/chosen", "display-scale" }, { "/product", "artwork-scale-factor" } };

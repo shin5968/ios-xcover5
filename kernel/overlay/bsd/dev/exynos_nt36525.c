@@ -108,24 +108,27 @@ nvt_read(uint32_t addr, uint8_t *buf, int n)
 	return ok;
 }
 
-/*
- * A panel pixel as a position across the picture, 0..65535 (what /dev/hakios-touch carries), for each
- * fbfit of MiniIOMobileFramebuffer.cpp: 0 the picture stretched over the panel, 1 its proportions kept
- * in a band of the panel's width, 2 its proportions kept at the panel's height, its sides cut.
- */
+/* A panel pixel as a position across the picture, 0..65535 (what /dev/hakios-touch carries). */
 static uint32_t
 across(uint32_t v, uint32_t size)
 {
 	return v >= size ? 65535 : v * 65535 / (size - 1);
 }
 
+/*
+ * With fbfit=1 the picture keeps its proportions: on this panel, wider for its height than the reference
+ * phone's screen, it has the panel's whole height and is PICTURE_W wide in the middle, black bands at the
+ * sides (a finger on a band counts as the picture's edge). Every other fbfit stretches it over the panel here.
+ */
+#define PICTURE_W       (PANEL_H * 1125 / 2436)
+
 static uint32_t
 picture_x(uint32_t x)
 {
-	if (fit == 2) {
-		uint32_t w = PANEL_H * 1125 / 2436;
+	if (fit == 1 && PICTURE_W < PANEL_W) {
+		uint32_t left = (PANEL_W - PICTURE_W) / 2;
 
-		return across(x + (w - PANEL_W) / 2, w);
+		return across(x <= left ? 0 : x - left, PICTURE_W);
 	}
 	return across(x, PANEL_W);
 }
@@ -133,11 +136,6 @@ picture_x(uint32_t x)
 static uint32_t
 picture_y(uint32_t y)
 {
-	if (fit == 1) {
-		uint32_t h = PANEL_W * 2436 / 1125, top = PANEL_H > h ? (PANEL_H - h) / 2 : 0;
-
-		return across(y <= top ? 0 : y - top, h);
-	}
 	return across(y, PANEL_H);
 }
 
