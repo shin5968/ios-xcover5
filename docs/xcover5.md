@@ -298,7 +298,11 @@
   backboardd까지는 HID 소비자 키로 감(inject.c send_button), 오디오 장치가 없어 볼륨 HUD가 안 뜨는 것으로 추정(미확인).
   전원 키 줄은 0번 → STATUS1 비트 0 아님(PMIC 읽기 8817 실패 0, ACPM 정상). **boot30scan**(`pwrkey_scan=1 keylog=1`, 콘솔 없음; 사용자: 옛 프로젝트는 볼륨 키 동작 → 볼륨 경로도 같은 로그에서 확인, HakiosAudio·/dev/hakios-audio는 이미지에 있음):
   전원 키를 몇 번 누른 뒤 재부팅 + 볼륨 아래로 이전 로그 → `xc5keys: pmic RR: AA -> BB` 줄로 레지스터/비트 찾기.
-  `build/images/xc5-helio-boot30scan.tar`(SHA256 `3aa46ac1...8c4a530`). **boot28**(커널 그대로, 인자 boot27과 같음, 기본 fbfit=0): `build/images/xc5-helio-boot28.tar`(SHA256 `b12c14da...ea64f762`).
+  `build/images/xc5-helio-boot30scan.tar`(SHA256 `3aa46ac1...8c4a530`).
+- **boot30scan 결과(이전 로그 20쪽)**: PMIC 블록 0x00-0x0f 중 `01` 비트 4만 약 1초마다 저절로 켜졌다 꺼짐(키와 무관),
+  전원 키 5번에 `01: 00 -> 01 -> 00`(비트 0) 한 번뿐. 0x01은 인터럽트 레지스터(INT2, 읽으면 지워지고 ACPM도 읽는 듯)라 믿기 어려움.
+  **boot31scan**(CI 46864498961, `pwrkey_scan=2`: 블록 0과 1의 0x00-0x3f, 01 비트 4 제외):
+  `build/images/xc5-helio-boot31scan.tar`(SHA256 `bc4d53df...9d51a94`). 볼륨 HUD는 아직 원인 미확인(오디오 쪽 로그 없음). **boot28**(커널 그대로, 인자 boot27과 같음, 기본 fbfit=0): `build/images/xc5-helio-boot28.tar`(SHA256 `b12c14da...ea64f762`).
 
 ## 다음 행동
 
