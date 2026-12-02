@@ -158,7 +158,7 @@ def build(board_name, cpus=None, seed=None, ramdisk1=False, mem=None):
     w.u64('dram-base', sboot['xnu_base'])
     w.u64('dram-size', mem or sboot['xnu_size'])     # the loader takes the kernel's RAM from here
     w.u32('debug-enabled', 1)
-    w.u32('display-scale', 2)
+    w.u32('display-scale', 3)              # the reference phone's: 1125 x 2436 pixels are 375 x 812 points (2 laid it out as 562 wide, everything two thirds the size)
     w.u32('display-rotation', 0)
     w.s('psci-method', platform['psci'])
     # the kernel's log, kept over a reboot for the loader to show (bsd/dev/hakios_ramlog.c)
