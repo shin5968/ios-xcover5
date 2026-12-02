@@ -599,6 +599,7 @@ IOMobileFramebuffer::start(IOService * provider)
 		IOLog("MiniIOMobileFramebuffer: the picture keeps its proportions: %u of the panel's %u columns, from column %u\n",
 		    fit, fPanelWidth, left);
 		fPanelWidth = fit;
+		fFillWidth = fit;       /* what a frame is scaled to across (set from the whole panel above): boot25 stretched to 720 and lost 37 at the right */
 	}
 	if (gFBScale != 0 && gFBScale != kFBDefaultScale) {
 		static const char * const places[][2] = { { "/chosen", "display-scale" }, { "/product", "artwork-scale-factor" } };
