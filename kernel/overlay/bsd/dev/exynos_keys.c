@@ -233,6 +233,30 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 
 	for (unsigned tick = 1;; tick++) {
 		uint32_t a0 = *(volatile uint32_t *)(alive + GPA0_DAT), a1 = *(volatile uint32_t *)(alive + GPA1_DAT);
+
+		/*
+		 * keylog=2: every change of the ALIVE banks' pins (GPA0..GPA4 at 0x20 steps, GPQ0 at 0xa0), with
+		 * the bank's CON (function per pin, 4 bits) the first time -- boot33scan: the XCover key (GPA0-5)
+		 * did nothing at all, so is it another pin, or a pin not set as an input?
+		 */
+		if (log >= 2) {
+			static uint32_t seen_dat[6], said;
+
+			for (uint32_t bank = 0; bank < 6; bank++) {
+				uint32_t base = bank < 5 ? bank * 0x20 : 0xa0;
+				uint32_t dat = *(volatile uint32_t *)(alive + base + 4) & 0xff;
+
+				if (!(said & (1u << bank))) {
+					said |= 1u << bank;
+					seen_dat[bank] = dat;
+					printf("xc5keys: bank %#x CON %#x DAT %#x PUD %#x\n", base,
+					    *(volatile uint32_t *)(alive + base), dat, *(volatile uint32_t *)(alive + base + 8));
+				} else if (dat != seen_dat[bank]) {
+					printf("xc5keys: bank %#x DAT %#x -> %#x\n", base, seen_dat[bank], dat);
+					seen_dat[bank] = dat;
+				}
+			}
+		}
 		bool now[3], power = false;
 
 		if (pmic) {
