@@ -70,6 +70,7 @@ void mtk_pwrap_lock(void);          /* the MT6358 PMIC wrapper (0x1000d000) take
 void mtk_pwrap_unlock(void);
 void hakios_ramlog_init(void);      /* /chosen/hakios-ramlog: the kernel's log into DRAM a reboot keeps (bsd/dev/hakios_ramlog.c) */
 void exynos_nt36525_init(void);    /* boot-arg touchscreen=3 (the S-Boot loader's): the XCover5's NT36525 touch screen */
+void exynos_keys_init(void);        /* boot-arg buttons=3: the XCover5's volume keys (GPIO) and power key (the PMIC, through ACPM) */
 void exynos_s2mu106_init(void);     /* boot-arg xc5batt=1: the XCover5's S2MU106 fuel gauge and charger on I2C0, to the system's power source */
 void exynos_s2mu106_status(void);   /* its one line for a heartbeat */
 void mtk_battery_init(void);        /* boot-arg mtkbatt=1: the first phone's battery from the PMIC's BATADC, to the system's power source */
