@@ -266,6 +266,12 @@
   `/dev/hakios-touch`로. CI 46418975096. `build/images/xc5-helio-boot23.tar`(콘솔 없음, SHA256 `f7c2deeb...7c469b6`),
   `xc5-helio-boot23v.tar`(`-v`, `b8a2f2b7...30446f7`), 둘 다 `cpus=4 touch_log=1`. 볼 것: 로더 화면 `touch id 0x256503`, `result 0`,
   `reset state 0xa?`; 커널 `nt36525: chip ...`; 화면을 눌러 잠금 해제·앱 실행.
+- **boot23 결과(영상 20261202_182747, 사용자, 2026-12-02)**: 로더 `touch firmware ... result 0x0`(펌웨어 시작 성공), **터치 잘 됨**.
+  로고 → 약 128초에 검은 화면 → 다시 로고 → 잠금화면 없이 바로 홈 화면. 화면이 가로로 늘어남(패널 720x1480이 기준 화면보다 옆으로 넓음, fbfit=0).
+  검은 화면·두 번째 로고는 SpringBoard/backboardd가 한 번 죽고 다시 뜬 것으로 추정(로그 필요; 그 뒤 잠금화면이 빠진 것도 같은 원인일 수 있음).
+  조치: `fbfit=1`이 넓은 패널도 처리(높이 전체, 가운데 683 폭, 좌우 검은 띠 18), 터치도 같은 띠로 좌표 변환. 보드 `[boot] bootargs`에 `fbfit=1`.
+  **boot24**(CI 46852857675, `cpus=4 fbfit=1 touch_log=1`): `build/images/xc5-helio-boot24.tar`(SHA256 `531a8262...9add7d696`, 콘솔 없음),
+  `xc5-helio-boot24v.tar`(`-v`, `cdba5ad4...9ba38e7`). 볼 것: 비율, 터치 위치, 검은 화면 직전 콘솔(24v 영상).
 
 ## 다음 행동
 
