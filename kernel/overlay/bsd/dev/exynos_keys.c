@@ -202,13 +202,15 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 {
 	uint32_t log = 0, reg = PMIC_STATUS1, bit = 0, low = 0, scan = 0, presses = 0;
 	bool pmic;
-	uint8_t last[16] = { 0 };
+	uint8_t last[2][64] = { { 0 } };
+	uint32_t nregs;
 
 	PE_parse_boot_argn("keylog", &log, sizeof(log));
 	PE_parse_boot_argn("pwrkey_reg", &reg, sizeof(reg));
 	PE_parse_boot_argn("pwrkey_bit", &bit, sizeof(bit));
 	PE_parse_boot_argn("pwrkey_low", &low, sizeof(low));
 	PE_parse_boot_argn("pwrkey_scan", &scan, sizeof(scan));
+	nregs = scan >= 2 ? 64 : 16;    /* pwrkey_scan=2: the top block and the PMIC block, 0x00-0x3f (boot30scan saw only 0x01 bit 4, once a second) */
 	alive = ml_io_map(hakios_board()->blocks.pinctrl_alive, 0x1000);
 	pmic = hakios_board_has(HAKIOS_HAS_PMIC_S2MPU12) && acpm_open();
 	if (pmic) {
@@ -216,10 +218,12 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 
 		printf("xc5keys: power key = PMIC register %#x bit %u (%s when pressed), now %#x%s\n", reg, bit,
 		    low ? "clear" : "set", v, v < 0 ? " (the PMIC did not answer)" : "");
-		for (uint32_t r = 0; r < 16; r++) {
-			int x = pmic_read(BLK_PMIC, r);
+		for (uint32_t b = scan >= 2 ? 0 : 1; b < 2; b++) {
+			for (uint32_t r = 0; r < nregs; r++) {
+				int x = pmic_read(b, r);
 
-			last[r] = (uint8_t)(x < 0 ? 0 : x);
+				last[b][r] = (uint8_t)(x < 0 ? 0 : x);
+			}
 		}
 	} else {
 		printf("xc5keys: no ACPM channel to the PMIC: the XCover key is the power key\n");
@@ -236,12 +240,17 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 
 			power = v >= 0 && (((uint32_t)v >> bit) & 1u) != low;
 			if (scan && tick < 6000) {
-				for (uint32_t r = 0; r < 16; r++) {
-					int x = pmic_read(BLK_PMIC, r);
+				for (uint32_t b = scan >= 2 ? 0 : 1; b < 2; b++) {
+					for (uint32_t r = 0; r < nregs; r++) {
+						int x = pmic_read(b, r);
+						uint8_t quiet = scan >= 2 && b == 1 && r == 1 ? 0x10 : 0;   /* (once a second by itself) */
 
-					if (x >= 0 && (uint8_t)x != last[r]) {
-						printf("xc5keys: pmic %02x: %02x -> %02x\n", r, last[r], x);
-						last[r] = (uint8_t)x;
+						if (x >= 0 && (((uint8_t)x ^ last[b][r]) & ~quiet) != 0) {
+							printf("xc5keys: pmic %u.%02x: %02x -> %02x\n", b, r, last[b][r], x);
+						}
+						if (x >= 0) {
+							last[b][r] = (uint8_t)x;
+						}
 					}
 				}
 			}

@@ -282,7 +282,7 @@ beside the code, so the file named in each heading has the full explanation.
 | `pwrkey_bit` | pwrkey_reg=, pwrkey_bit=, pwrkey_low=1 if the PMIC's register or bit turns out to be another; |
 | `pwrkey_low` | pwrkey_reg=, pwrkey_bit=, pwrkey_low=1 if the PMIC's register or bit turns out to be another; |
 | `pwrkey_reg` | pwrkey_reg=, pwrkey_bit=, pwrkey_low=1 if the PMIC's register or bit turns out to be another; |
-| `pwrkey_scan` | pwrkey_scan=1 logs every change of the PMIC block's registers 0x00-0x0f for two minutes (to find it). |
+| `pwrkey_scan` | pwrkey_scan=2: the top block and the PMIC block, 0x00-0x3f (boot30scan saw only 0x01 bit 4, once a second) |
 
 ### `bsd/dev/exynos_nt36525.c`
 
