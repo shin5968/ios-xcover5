@@ -287,6 +287,9 @@
   옛 프로젝트 사진(홈 화면, 4:02)을 재 보면 아이콘·상태 막대가 패널 전체 폭에 맞음 = 1125x2436을 720x1480 전체에 맞춰 늘린 것
   (가로 약 5% 넓음, 잘림·띠 없음; 사용자 확인: 그 사진의 독 아래는 사진이 잘린 것). → `fbfit=0`(기본)으로 되돌림.
   **boot27**(커널 boot26과 같음, `fbfit=0 autounlock=0`): `build/images/xc5-helio-boot27.tar`(SHA256 `e61db8d5...18bebd4eb`).
+- **boot27 결과(사진)**: 여전히 작음. 재 보니 아이콘이 화면 폭의 11%(iPhone X는 60/375 = 16%), 위젯 26%(41%) → 레이아웃이 약 562pt 폭.
+  원인: `mkadt.py`가 `/chosen/display-scale`을 2로 씀(mtk-helio의 mtkloader와 같은 값) → 1125x2436 픽셀을 562x1218pt로 봄.
+  옛 트리는 3. 수정 2164efc: 3. **boot28**(커널 그대로, 인자 boot27과 같음, 기본 fbfit=0): `build/images/xc5-helio-boot28.tar`(SHA256 `b12c14da...ea64f762`).
 
 ## 다음 행동
 
