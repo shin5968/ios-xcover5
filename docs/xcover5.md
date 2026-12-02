@@ -289,7 +289,11 @@
   **boot27**(커널 boot26과 같음, `fbfit=0 autounlock=0`): `build/images/xc5-helio-boot27.tar`(SHA256 `e61db8d5...18bebd4eb`).
 - **boot27 결과(사진)**: 여전히 작음. 재 보니 아이콘이 화면 폭의 11%(iPhone X는 60/375 = 16%), 위젯 26%(41%) → 레이아웃이 약 562pt 폭.
   원인: `mkadt.py`가 `/chosen/display-scale`을 2로 씀(mtk-helio의 mtkloader와 같은 값) → 1125x2436 픽셀을 562x1218pt로 봄.
-  옛 트리는 3. 수정 2164efc: 3. **boot28**(커널 그대로, 인자 boot27과 같음, 기본 fbfit=0): `build/images/xc5-helio-boot28.tar`(SHA256 `b12c14da...ea64f762`).
+  옛 트리는 3. 수정 2164efc: 3. (boot28 결과: 사용자가 다음 단계로 넘어감 = 크기 해결로 봄.)
+- **버튼(boot29)**: `exynos_keys.c`(`buttons=3`, 보드 `keys-xcover5`+`pmic-s2mpu12`). 볼륨 위 GPA0-7, 아래 GPA1-0(GPIO, active low),
+  전원 키 = S2MPU12 PMIC 블록 `STATUS1`(0x0c) 비트 0(Samsung A21s 커널 s2mpu12-regulator.h의 S2MPU12_STATUS1_PWRON; 눌림=1은 추정)을
+  ACPM(옛 xc5_pmic.c 방식)으로 20 ms마다 읽음, XCover 키(GPA0-5)도 전원 키로. 틀리면 `pwrkey_scan=1`로 바뀌는 레지스터 찾기, `pwrkey_reg/bit/low`.
+  CI 46861190494. `build/images/xc5-helio-boot29.tar`(SHA256 `3ae7e4d0...55365403`), `xc5-helio-boot29v.tar`(`81a617d8...bad3fe135`), 둘 다 `keylog=1`. **boot28**(커널 그대로, 인자 boot27과 같음, 기본 fbfit=0): `build/images/xc5-helio-boot28.tar`(SHA256 `b12c14da...ea64f762`).
 
 ## 다음 행동
 
