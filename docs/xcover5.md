@@ -304,6 +304,9 @@
   **boot31scan**(CI 46864498961, `pwrkey_scan=2`: 블록 0과 1의 0x00-0x3f, 01 비트 4 제외):
   `build/images/xc5-helio-boot31scan.tar`(SHA256 `bc4d53df...9d51a94`). 볼륨 HUD는 아직 원인 미확인(오디오 쪽 로그 없음). **boot28**(커널 그대로, 인자 boot27과 같음, 기본 fbfit=0): `build/images/xc5-helio-boot28.tar`(SHA256 `b12c14da...ea64f762`).
 
+- **boot31scan 결과**: 전원 키 누름 = PMIC `1.00` 비트 1 + (1초쯤 누르면) `1.0c` 비트 0, 뗌 = `1.00` 비트 0. boot32(그 두 개만 읽음)는 한 번도 못 잡음,
+  볼륨 아래는 잡힘. → 스캔처럼 블록 0·1의 0x00-0x3f를 매번 다 읽도록 바꿈(안 읽은 인터럽트 레지스터가 막는 것으로 추정).
+  **boot33**(CI 46869211391, `buttons=3 keylog=1`): `build/images/xc5-helio-boot33.tar`.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
