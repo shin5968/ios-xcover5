@@ -203,7 +203,7 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 	uint32_t log = 0, reg = PMIC_STATUS1, bit = 0, low = 0, scan = 0, presses = 0;
 	bool pmic;
 	uint8_t last[2][64] = { { 0 } };
-	uint32_t nregs;
+	uint32_t nregs, pulse = 0;
 
 	PE_parse_boot_argn("keylog", &log, sizeof(log));
 	PE_parse_boot_argn("pwrkey_reg", &reg, sizeof(reg));
@@ -239,6 +239,22 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 			int v = pmic_read(BLK_PMIC, reg);
 
 			power = v >= 0 && (((uint32_t)v >> bit) & 1u) != low;
+			/*
+			 * boot31scan: STATUS1 bit 0 follows only a press held for about a second; a short one
+			 * leaves INT1 (0x00) bit 1 (pressed) / bit 0 (released) set. A press seen only there is
+			 * held for three looks, so that it passes the debounce below.
+			 */
+			{
+				int i1 = pmic_read(BLK_PMIC, 0x00);
+
+				if (i1 > 0 && (i1 & 0x02)) {
+					pulse = 3;
+				}
+				if (pulse > 0) {
+					power = true;
+					pulse--;
+				}
+			}
 			if (scan && tick < 6000) {
 				for (uint32_t b = scan >= 2 ? 0 : 1; b < 2; b++) {
 					for (uint32_t r = 0; r < nregs; r++) {
