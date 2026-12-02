@@ -210,7 +210,7 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 	PE_parse_boot_argn("pwrkey_bit", &bit, sizeof(bit));
 	PE_parse_boot_argn("pwrkey_low", &low, sizeof(low));
 	PE_parse_boot_argn("pwrkey_scan", &scan, sizeof(scan));
-	nregs = scan >= 2 ? 64 : 16;    /* pwrkey_scan=2: the top block and the PMIC block, 0x00-0x3f (boot30scan saw only 0x01 bit 4, once a second) */
+	nregs = 64;
 	alive = ml_io_map(hakios_board()->blocks.pinctrl_alive, 0x1000);
 	pmic = hakios_board_has(HAKIOS_HAS_PMIC_S2MPU12) && acpm_open();
 	if (pmic) {
@@ -218,7 +218,7 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 
 		printf("xc5keys: power key = PMIC register %#x bit %u (%s when pressed), now %#x%s\n", reg, bit,
 		    low ? "clear" : "set", v, v < 0 ? " (the PMIC did not answer)" : "");
-		for (uint32_t b = scan >= 2 ? 0 : 1; b < 2; b++) {
+		for (uint32_t b = 0; b < 2; b++) {
 			for (uint32_t r = 0; r < nregs; r++) {
 				int x = pmic_read(b, r);
 
@@ -236,40 +236,40 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 		bool now[3], power = false;
 
 		if (pmic) {
-			int v = pmic_read(BLK_PMIC, reg);
-
-			power = v >= 0 && (((uint32_t)v >> bit) & 1u) != low;
 			/*
-			 * boot31scan: STATUS1 bit 0 follows only a press held for about a second; a short one
-			 * leaves INT1 (0x00) bit 1 (pressed) / bit 0 (released) set. A press seen only there is
-			 * held for three looks, so that it passes the debounce below.
+			 * The whole sweep boot31scan made, every look: the top block and the PMIC block, 0x00-0x3f.
+			 * Only with it did the key show (boot32 read STATUS1 and INT1 alone and saw nothing: the
+			 * other interrupt registers, never read and so never cleared, seem to hold it back). Pressed:
+			 * INT1 (1.00) bit 1, and STATUS1 (1.0c) bit 0 while it is held; released: INT1 bit 0.
 			 */
-			{
-				int i1 = pmic_read(BLK_PMIC, 0x00);
+			bool pressed = false;
 
-				if (i1 > 0 && (i1 & 0x02)) {
-					pulse = 3;
-				}
-				if (pulse > 0) {
-					power = true;
-					pulse--;
-				}
-			}
-			if (scan && tick < 6000) {
-				for (uint32_t b = scan >= 2 ? 0 : 1; b < 2; b++) {
-					for (uint32_t r = 0; r < nregs; r++) {
-						int x = pmic_read(b, r);
-						uint8_t quiet = scan >= 2 && b == 1 && r == 1 ? 0x10 : 0;   /* (once a second by itself) */
+			for (uint32_t b = 0; b < 2; b++) {
+				for (uint32_t r = 0; r < 64; r++) {
+					int x = pmic_read(b, r);
+					uint8_t quiet = b == 1 && r == 1 ? 0x10 : 0;   /* (once a second by itself) */
 
-						if (x >= 0 && (((uint8_t)x ^ last[b][r]) & ~quiet) != 0) {
-							printf("xc5keys: pmic %u.%02x: %02x -> %02x\n", b, r, last[b][r], x);
-						}
-						if (x >= 0) {
-							last[b][r] = (uint8_t)x;
-						}
+					if (x < 0) {
+						continue;
+					}
+					if (scan && tick < 6000 && (((uint8_t)x ^ last[b][r]) & ~quiet) != 0) {
+						printf("xc5keys: pmic %u.%02x: %02x -> %02x
+", b, r, last[b][r], x);
+					}
+					last[b][r] = (uint8_t)x;
+					if (b == 1 && r == 0 && (x & 0x02)) {
+						pulse = 3;
+					}
+					if (b == 1 && r == reg && (((uint32_t)x >> bit) & 1u) != low) {
+						pressed = true;
 					}
 				}
 			}
+			if (pulse > 0) {
+				pressed = true;
+				pulse--;
+			}
+			power = pressed;
 		}
 		now[0] = !(a0 & (1u << 7));
 		now[1] = !(a1 & (1u << 0));
