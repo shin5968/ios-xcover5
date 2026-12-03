@@ -1131,8 +1131,40 @@ hardware_button_do(int which)
 		say("hakios: button: volume: SBVolumeControl has no %s\n", sel_getName(step));
 		return;
 	}
-	((void (*)(id, SEL))objc_msgSend)(control, step);
-	say("hakios: button: volume %s\n", which > 0 ? "up" : "down");
+	{
+		SEL effective = sel_registerName("_effectiveVolume"), hud = sel_registerName("_presentVolumeHUDWithVolume:");
+		bool can_read = class_respondsToSelector(object_getClass(control), effective);
+		float before = can_read ? ((float (*)(id, SEL))objc_msgSend)(control, effective) : -1.0f, after;
+		const char *how = "SBVolumeControl";
+
+		((void (*)(id, SEL))objc_msgSend)(control, step);
+		after = can_read ? ((float (*)(id, SEL))objc_msgSend)(control, effective) : -1.0f;
+		/*
+		 * boot39: increaseVolume/decreaseVolume ran at every press and nothing showed. When the volume did not
+		 * move, set it through the media server ourselves (+-1/16, the buttons' step) and show the HUD.
+		 */
+		if (can_read && after == before) {
+			id av = ((id (*)(Class, SEL))objc_msgSend)(objc_getClass("AVSystemController"),
+			    sel_registerName("sharedAVSystemController"));
+			SEL set = sel_registerName("setActiveCategoryVolumeTo:");
+			float target = before + (which > 0 ? 0.0625f : -0.0625f);
+
+			target = target < 0.0f ? 0.0f : target > 1.0f ? 1.0f : target;
+			if (av != NULL && class_respondsToSelector(object_getClass(av), set)) {
+				BOOL done = ((BOOL (*)(id, SEL, float))objc_msgSend)(av, set, target);
+
+				how = done ? "AVSystemController" : "AVSystemController (refused)";
+				after = ((float (*)(id, SEL))objc_msgSend)(control, effective);
+			} else {
+				how = "SBVolumeControl, no AVSystemController";
+			}
+		}
+		if (class_respondsToSelector(object_getClass(control), hud)) {
+			((void (*)(id, SEL, float))objc_msgSend)(control, hud, after >= 0.0f ? after : 0.5f);
+		}
+		say("hakios: button: volume %s by %s: %d%% -> %d%%\n", which > 0 ? "up" : "down", how,
+		    (int)(before * 100.0f), (int)(after * 100.0f));
+	}
 }
 
 static void

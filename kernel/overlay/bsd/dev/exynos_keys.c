@@ -212,7 +212,17 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 	PE_parse_boot_argn("pwrkey_scan", &scan, sizeof(scan));
 	nregs = 64;
 	alive = ml_io_map(hakios_board()->blocks.pinctrl_alive, 0x1000);
-	pmic = hakios_board_has(HAKIOS_HAS_PMIC_S2MPU12) && acpm_open();
+	/*
+	 * The PMIC is not read for the power key by default: its bits that moved (INT1 bit 1, STATUS1 bit 0)
+	 * follow the USB charger, not the key (boot33scan without a cable: nothing), and boot39 had a lock
+	 * press nobody made at 146 s from them. pwrkey_pmic=1 or pwrkey_scan= reads it again.
+	 */
+	{
+		uint32_t want = 0;
+
+		PE_parse_boot_argn("pwrkey_pmic", &want, sizeof(want));
+		pmic = (want || scan) && hakios_board_has(HAKIOS_HAS_PMIC_S2MPU12) && acpm_open();
+	}
 	if (pmic) {
 		int v = pmic_read(BLK_PMIC, reg);
 
