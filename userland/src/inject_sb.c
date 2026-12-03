@@ -1043,6 +1043,49 @@ put_wallpaper(int attempt)
  * (_activateSwitcherValidatorWithEventLabel:animated:windowScene:), which is what its own
  * gestures use.
  */
+static void switcher(void);
+
+/*
+ * A hardware button, done by SpringBoard itself: which 0 is the side (lock) button, 1 volume up, -1 volume down.
+ * On the XCover5 the consumer keys backboardd's virtual service sent reached the event system and changed
+ * nothing (2026-12-03), so SpringBoard is asked by name: -[SpringBoard _simulateLockButtonPress] (what its own
+ * accessibility and test paths use) and -[SBVolumeControl increaseVolume]/decreaseVolume (the volume
+ * buttons' own handler, which also shows the volume HUD).
+ */
+static void
+hardware_button(int which)
+{
+	id app = ((id (*)(Class, SEL))objc_msgSend)(objc_getClass("UIApplication"), sel_registerName("sharedApplication"));
+	Class volume = objc_getClass("SBVolumeControl");
+	SEL shared = sel_registerName("sharedInstance");
+	SEL step;
+	id control;
+
+	if (which == 0) {
+		SEL lock = sel_registerName("_simulateLockButtonPress");
+
+		if (app != NULL && class_respondsToSelector(object_getClass(app), lock)) {
+			((void (*)(id, SEL))objc_msgSend)(app, lock);
+			say("hakios: button: lock, a press simulated\n");
+		} else {
+			say("hakios: button: lock: SpringBoard has no _simulateLockButtonPress\n");
+		}
+		return;
+	}
+	step = sel_registerName(which > 0 ? "increaseVolume" : "decreaseVolume");
+	if (volume == NULL || class_getClassMethod(volume, shared) == NULL) {
+		say("hakios: button: volume: no SBVolumeControl\n");
+		return;
+	}
+	control = ((id (*)(Class, SEL))objc_msgSend)(volume, shared);
+	if (control == NULL || !class_respondsToSelector(object_getClass(control), step)) {
+		say("hakios: button: volume: SBVolumeControl has no %s\n", sel_getName(step));
+		return;
+	}
+	((void (*)(id, SEL))objc_msgSend)(control, step);
+	say("hakios: button: volume %s\n", which > 0 ? "up" : "down");
+}
+
 static void
 switcher(void)
 {
@@ -1782,6 +1825,16 @@ hakios_springboard_init(void)
 	});
 	notify_register_dispatch("com.hakios.switcher", &token, dispatch_get_main_queue(), ^(__unused int t) {
 		switcher();
+	});
+	/* the hardware buttons, told by name from backboardd (inject.c, send_button()) */
+	notify_register_dispatch("com.hakios.press.lock", &token, dispatch_get_main_queue(), ^(__unused int t) {
+		hardware_button(0);
+	});
+	notify_register_dispatch("com.hakios.press.volup", &token, dispatch_get_main_queue(), ^(__unused int t) {
+		hardware_button(1);
+	});
+	notify_register_dispatch("com.hakios.press.voldown", &token, dispatch_get_main_queue(), ^(__unused int t) {
+		hardware_button(-1);
 	});
 	/*
 	 * Belt-and-suspenders unlock. The user can always swipe up to open the home screen -- that

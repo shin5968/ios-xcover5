@@ -1664,6 +1664,21 @@ send_button(IOHIDServiceClientRef buttons, const struct hakios_touch *t)
 	IOHIDEventSetIntegerValue(event, FIELD_IS_BUILT_IN, 1);
 	IOHIDVirtualServiceClientDispatchEvent(buttons, event);
 	CFRelease(event);
+	/*
+	 * The same press told to SpringBoard by name as well, which acts on it itself (inject_sb.c,
+	 * hardware_button()): on the XCover5 the consumer keys above reached the event system and
+	 * changed nothing at all -- neither the volume nor the lock (2026-12-03).
+	 */
+	if (t->type == HAKIOS_BUTTON_DOWN) {
+		const char *name = t->finger == HAKIOS_BUTTON_LOCK ? "com.hakios.press.lock" :
+		    t->finger == HAKIOS_BUTTON_VOLUME_UP ? "com.hakios.press.volup" :
+		    t->finger == HAKIOS_BUTTON_VOLUME_DOWN ? "com.hakios.press.voldown" : NULL;
+
+		if (name != NULL) {
+			say("hakios: input: button %u down, posted %s\n", t->finger, name);
+			notify_post(name);
+		}
+	}
 }
 
 /*
