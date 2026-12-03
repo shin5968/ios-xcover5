@@ -327,6 +327,10 @@
 - **boot37 결과(로그)**: backboardd 알림 정상(`!input: button N down, posted …`), 잠금 `lock, a press simulated`, 볼륨은 매번
   `no SBVolumeControl` — 16.5에는 `+[SBVolumeControl sharedInstance]`가 없음. `-[SpringBoard volumeControl]`(ivar `_volumeControl`)로 바꿈.
   **boot38**(CI 47088471017): `build/images/xc5-helio-boot38.tar`.
+- **boot38 결과(로그)**: 볼륨 `!hakios: button: volume up/down` 실행됨, 잠금 시뮬레이션도 화면 끔/켬(PMRD display). 그러나 145초에
+  누르지 않은 `lock, a press simulated`(앞에 `!input` 없음) → 잠금화면 전에 화면이 꺼져 "로고 뒤 안 뜸". 수정: backboardd가 누름마다
+  번호를 알림 state로, SpringBoard는 새 번호만 처리(`ignored` 줄), 탭으로 화면 깨우기용 잠금은 SpringBoard에 안 알림.
+  **boot39**(CI 47092964825): `build/images/xc5-helio-boot39.tar`.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
