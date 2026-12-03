@@ -331,6 +331,10 @@
   누르지 않은 `lock, a press simulated`(앞에 `!input` 없음) → 잠금화면 전에 화면이 꺼져 "로고 뒤 안 뜸". 수정: backboardd가 누름마다
   번호를 알림 state로, SpringBoard는 새 번호만 처리(`ignored` 줄), 탭으로 화면 깨우기용 잠금은 SpringBoard에 안 알림.
   **boot39**(CI 47092964825): `build/images/xc5-helio-boot39.tar`.
+- **boot39 결과(로그)**: 버튼 번호·처리는 정상(`#2`~`#37`, `volume up/down` 매번 실행)인데 화면 변화 없음. 146초 잠금 누름(#1)은
+  커널 키 드라이버의 PMIC 비트(USB 충전기에 따라 움직임)에서 온 것 → PMIC 전원 키는 기본 끔(`pwrkey_pmic=1`로 켬). 볼륨: 전후 `_effectiveVolume`을
+  기록, 안 바뀌면 `AVSystemController setActiveCategoryVolumeTo:`로 직접 설정, `_presentVolumeHUDWithVolume:`로 HUD.
+  **boot40**(CI 47095457053): `build/images/xc5-helio-boot40.tar`. 로그 `!hakios: button: volume up by …: A% -> B%`.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
