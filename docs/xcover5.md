@@ -318,6 +318,8 @@
   알림도 보내고 SpringBoard(inject_sb.c `hardware_button`)가 `_simulateLockButtonPress` / `SBVolumeControl increaseVolume·decreaseVolume`
   호출. dylib은 작은 이미지(root.apfs, BOOT 안)라 USERDATA 그대로. **boot36**(CI 47080862301, `buttons=3 keylog=1`):
   `build/images/xc5-helio-boot36.tar`. 로그 `hakios: input: button N down, posted …`, `hakios: button: …`.
+- **boot36 결과(사용자)**: 처음부터 터치 안 됨. 바뀐 건 작은 이미지의 libhakios(-sb).dylib(버튼 알림 코드)뿐. 비교용 **boot36b**
+  = 같은 커널·로더, 버튼 변경 전 dylib(CI 47078505400): `build/images/xc5-helio-boot36b.tar`. boot36 재부팅과 함께 비교.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
