@@ -1045,6 +1045,7 @@ put_wallpaper(int attempt)
  */
 static void switcher(void);
 static void hardware_button_do(int which);
+static void hardware_button(int which);
 
 /*
  * A hardware button, done by SpringBoard itself: which 0 is the side (lock) button, 1 volume up, -1 volume down.
@@ -1059,6 +1060,28 @@ hardware_button(int which)
 	say_kept = 1;           /* every line of this into the kernel's log (the screen is the system's) */
 	hardware_button_do(which);
 	say_kept = 0;
+}
+
+/*
+ * Only a press backboardd numbered (inject.c, send_button()): boot38 had a lock press "simulated" at 145 s that
+ * nobody made -- no "!input: button 1 down" before it -- and the display went off before the lock screen showed.
+ */
+static void
+hardware_button_if_new(int token, int which)
+{
+	static uint64_t seen[3];
+	uint64_t state = 0;
+	unsigned slot = (unsigned)(which + 1);
+
+	if (notify_get_state(token, &state) != NOTIFY_STATUS_OK || state == 0 || state <= seen[slot]) {
+		say_kept = 1;
+		say("hakios: button: %d ignored (press #%llu, last #%llu)\n", which, (unsigned long long)state,
+		    (unsigned long long)seen[slot]);
+		say_kept = 0;
+		return;
+	}
+	seen[slot] = state;
+	hardware_button(which);
 }
 
 static void
@@ -1853,14 +1876,14 @@ hakios_springboard_init(void)
 		switcher();
 	});
 	/* the hardware buttons, told by name from backboardd (inject.c, send_button()) */
-	notify_register_dispatch("com.hakios.press.lock", &token, dispatch_get_main_queue(), ^(__unused int t) {
-		hardware_button(0);
+	notify_register_dispatch("com.hakios.press.lock", &token, dispatch_get_main_queue(), ^(int t) {
+		hardware_button_if_new(t, 0);
 	});
-	notify_register_dispatch("com.hakios.press.volup", &token, dispatch_get_main_queue(), ^(__unused int t) {
-		hardware_button(1);
+	notify_register_dispatch("com.hakios.press.volup", &token, dispatch_get_main_queue(), ^(int t) {
+		hardware_button_if_new(t, 1);
 	});
-	notify_register_dispatch("com.hakios.press.voldown", &token, dispatch_get_main_queue(), ^(__unused int t) {
-		hardware_button(-1);
+	notify_register_dispatch("com.hakios.press.voldown", &token, dispatch_get_main_queue(), ^(int t) {
+		hardware_button_if_new(t, -1);
 	});
 	/*
 	 * Belt-and-suspenders unlock. The user can always swipe up to open the home screen -- that

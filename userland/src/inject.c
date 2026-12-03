@@ -1646,6 +1646,8 @@ publish_lock_button(bool down)
 	notify_set_state(token, down ? 2 : 1);
 }
 
+static bool waking_press;      /* the lock button pressed for a tap that wakes the display (input_thread) */
+
 static void
 send_button(IOHIDServiceClientRef buttons, const struct hakios_touch *t)
 {
@@ -1669,15 +1671,24 @@ send_button(IOHIDServiceClientRef buttons, const struct hakios_touch *t)
 	 * hardware_button()): on the XCover5 the consumer keys above reached the event system and
 	 * changed nothing at all -- neither the volume nor the lock (2026-12-03).
 	 */
-	if (t->type == HAKIOS_BUTTON_DOWN) {
+	if (t->type == HAKIOS_BUTTON_DOWN && !waking_press) {
 		const char *name = t->finger == HAKIOS_BUTTON_LOCK ? "com.hakios.press.lock" :
 		    t->finger == HAKIOS_BUTTON_VOLUME_UP ? "com.hakios.press.volup" :
 		    t->finger == HAKIOS_BUTTON_VOLUME_DOWN ? "com.hakios.press.voldown" : NULL;
 
 		if (name != NULL) {
+			static int tokens[4] = { NOTIFY_TOKEN_INVALID, NOTIFY_TOKEN_INVALID, NOTIFY_TOKEN_INVALID, NOTIFY_TOKEN_INVALID };
+			static uint64_t presses;
 			char line[96];
-			int n = snprintf(line, sizeof(line), "!input: button %u down, posted %s (%u)", t->finger, name,
-			    notify_post(name));
+			int n;
+
+			/* the press's number as the name's state: SpringBoard acts only on a number it has not seen (inject_sb.c) */
+			if (tokens[t->finger & 3] == NOTIFY_TOKEN_INVALID) {
+				notify_register_check(name, &tokens[t->finger & 3]);
+			}
+			notify_set_state(tokens[t->finger & 3], ++presses);
+			n = snprintf(line, sizeof(line), "!input: button %u down, posted %s #%llu (%u)", t->finger, name,
+			    (unsigned long long)presses, notify_post(name));
 
 			/* a line the kernel keeps (its log), not the standard error: the screen is the system's */
 			sysctlbyname("kern.hakios.say", NULL, NULL, line, (size_t)(n < (int)sizeof(line) ? n : (int)sizeof(line) - 1));
@@ -1764,9 +1775,11 @@ input_thread(__unused void *arg)
 			 */
 			struct hakios_touch press = { .time = t.time, .type = HAKIOS_BUTTON_DOWN, .finger = HAKIOS_BUTTON_LOCK };
 
+			waking_press = true;   /* (not told to SpringBoard by name: it would lock again) */
 			send_button(buttons, &press);
 			press.type = HAKIOS_BUTTON_UP;
 			send_button(buttons, &press);
+			waking_press = false;
 			waking |= 1u << (t.finger & 31);
 		} else if (waking & (1u << (t.finger & 31))) {
 			if (t.type == HAKIOS_TOUCH_UP) {
