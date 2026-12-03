@@ -1082,12 +1082,29 @@ hardware_button_do(int which)
 		return;
 	}
 	step = sel_registerName(which > 0 ? "increaseVolume" : "decreaseVolume");
-	if (volume == NULL || class_getClassMethod(volume, shared) == NULL) {
-		say("hakios: button: volume: no SBVolumeControl\n");
+	/*
+	 * 16.5 has no +[SBVolumeControl sharedInstance] (boot37: "no SBVolumeControl"); SpringBoard keeps its one as
+	 * -[SpringBoard volumeControl] (its ivar _volumeControl).
+	 */
+	control = NULL;
+	if (volume != NULL && class_getClassMethod(volume, shared) != NULL) {
+		control = ((id (*)(Class, SEL))objc_msgSend)(volume, shared);
+	}
+	if (control == NULL && app != NULL && class_respondsToSelector(object_getClass(app), sel_registerName("volumeControl"))) {
+		control = ((id (*)(id, SEL))objc_msgSend)(app, sel_registerName("volumeControl"));
+	}
+	if (control == NULL && app != NULL) {
+		Ivar ivar = class_getInstanceVariable(object_getClass(app), "_volumeControl");
+
+		if (ivar != NULL) {
+			control = object_getIvar(app, ivar);
+		}
+	}
+	if (control == NULL) {
+		say("hakios: button: volume: no volume control (class %p, app %p)\n", (void *)volume, (void *)app);
 		return;
 	}
-	control = ((id (*)(Class, SEL))objc_msgSend)(volume, shared);
-	if (control == NULL || !class_respondsToSelector(object_getClass(control), step)) {
+	if (!class_respondsToSelector(object_getClass(control), step)) {
 		say("hakios: button: volume: SBVolumeControl has no %s\n", sel_getName(step));
 		return;
 	}
