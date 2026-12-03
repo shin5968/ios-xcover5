@@ -313,6 +313,11 @@
 - **A21s 포트 참고(github ElfariaKensington/a21s-ios27, 같은 Exynos 850)**: 거기도 PMIC 전원 키는 읽지 않음. 로더가 볼륨 위(GPA0-7)·아래(GPA1-0)를
   폴링하고 **두 키 동시 = 잠금 버튼**, 4.5초 유지 = PMU SWRESET(0x11863a00 = 2). 같은 방식 적용(5초). **boot35**(CI 47078505400,
   `buttons=3 keylog=2`, GPIO 뱅크 기록 포함): `build/images/xc5-helio-boot35.tar`.
+- **boot35 결과(사용자)**: 볼륨 위+아래 동시 → 화면 안 꺼짐. 즉 backboardd 가상 버튼 서비스(inject.c)의 소비자 키가 시스템에 아무 효과 없음
+  (볼륨·잠금 둘 다). 커널 HID 서비스(옛 트리 SweetHIDButtons, 큰 패치) 대신: backboardd가 `com.hakios.press.{lock,volup,voldown}`
+  알림도 보내고 SpringBoard(inject_sb.c `hardware_button`)가 `_simulateLockButtonPress` / `SBVolumeControl increaseVolume·decreaseVolume`
+  호출. dylib은 작은 이미지(root.apfs, BOOT 안)라 USERDATA 그대로. **boot36**(CI 47080862301, `buttons=3 keylog=1`):
+  `build/images/xc5-helio-boot36.tar`. 로그 `hakios: input: button N down, posted …`, `hakios: button: …`.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
