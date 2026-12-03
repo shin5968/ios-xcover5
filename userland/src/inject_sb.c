@@ -1044,6 +1044,7 @@ put_wallpaper(int attempt)
  * gestures use.
  */
 static void switcher(void);
+static void hardware_button_do(int which);
 
 /*
  * A hardware button, done by SpringBoard itself: which 0 is the side (lock) button, 1 volume up, -1 volume down.
@@ -1054,6 +1055,14 @@ static void switcher(void);
  */
 static void
 hardware_button(int which)
+{
+	say_kept = 1;           /* every line of this into the kernel's log (the screen is the system's) */
+	hardware_button_do(which);
+	say_kept = 0;
+}
+
+static void
+hardware_button_do(int which)
 {
 	id app = ((id (*)(Class, SEL))objc_msgSend)(objc_getClass("UIApplication"), sel_registerName("sharedApplication"));
 	Class volume = objc_getClass("SBVolumeControl");

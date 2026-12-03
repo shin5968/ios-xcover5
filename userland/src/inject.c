@@ -1675,8 +1675,12 @@ send_button(IOHIDServiceClientRef buttons, const struct hakios_touch *t)
 		    t->finger == HAKIOS_BUTTON_VOLUME_DOWN ? "com.hakios.press.voldown" : NULL;
 
 		if (name != NULL) {
-			say("hakios: input: button %u down, posted %s\n", t->finger, name);
-			notify_post(name);
+			char line[96];
+			int n = snprintf(line, sizeof(line), "!input: button %u down, posted %s (%u)", t->finger, name,
+			    notify_post(name));
+
+			/* a line the kernel keeps (its log), not the standard error: the screen is the system's */
+			sysctlbyname("kern.hakios.say", NULL, NULL, line, (size_t)(n < (int)sizeof(line) ? n : (int)sizeof(line) - 1));
 		}
 	}
 }
