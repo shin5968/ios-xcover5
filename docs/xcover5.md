@@ -310,6 +310,9 @@
 - **boot33/boot33scan 결과**: 전원 키(PMIC 스캔에 변화 0)도, XCover 키(GPA0-5)도 아무 줄 없음. 볼륨 아래만 잡힘. boot31scan의 `1.00`/`1.0c` 변화는
   USB 충전기 신호였던 것으로 추정(1.0c 비트 4도 같이 바뀜). **boot34scan**(CI 46876193673, `keylog=2 pwrkey_scan=2`): ALIVE GPIO 뱅크
   GPA0-4·GPQ0의 CON/DAT/PUD를 처음 한 번, DAT 변화마다 기록 → XCover 키가 어느 핀인지. `build/images/xc5-helio-boot34scan.tar`.
+- **A21s 포트 참고(github ElfariaKensington/a21s-ios27, 같은 Exynos 850)**: 거기도 PMIC 전원 키는 읽지 않음. 로더가 볼륨 위(GPA0-7)·아래(GPA1-0)를
+  폴링하고 **두 키 동시 = 잠금 버튼**, 4.5초 유지 = PMU SWRESET(0x11863a00 = 2). 같은 방식 적용(5초). **boot35**(CI 47078505400,
+  `buttons=3 keylog=2`, GPIO 뱅크 기록 포함): `build/images/xc5-helio-boot35.tar`.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
