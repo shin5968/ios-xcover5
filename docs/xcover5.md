@@ -324,6 +324,9 @@
   inject(_sb).c의 say()가 표준 오류로 가서. iOS 16.5 캐시에 `SBVolumeControl increaseVolume/decreaseVolume`, `_simulateLockButtonPress` 있음 확인.
   **boot37**(CI 47085782979, `keylog` 뺌): 버튼 줄을 커널 로그로(`!input: button N down, posted …`, `!hakios: button: …`).
   `build/images/xc5-helio-boot37.tar`.
+- **boot37 결과(로그)**: backboardd 알림 정상(`!input: button N down, posted …`), 잠금 `lock, a press simulated`, 볼륨은 매번
+  `no SBVolumeControl` — 16.5에는 `+[SBVolumeControl sharedInstance]`가 없음. `-[SpringBoard volumeControl]`(ivar `_volumeControl`)로 바꿈.
+  **boot38**(CI 47088471017): `build/images/xc5-helio-boot38.tar`.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
