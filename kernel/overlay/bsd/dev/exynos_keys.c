@@ -297,6 +297,32 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 		now[0] = !(a0 & (1u << 7));
 		now[1] = !(a1 & (1u << 0));
 		now[2] = power || !(a0 & (1u << 5));
+		/*
+		 * Volume up and down held together are the side (lock) button, as the Galaxy A21s port does it
+		 * (same Exynos 850 and S2MPU12; it reads no power key from the PMIC either): boot33/33scan saw
+		 * neither the PMIC's key nor the XCover key. Held 5 s, the phone restarts (PMU SWRESET).
+		 */
+		{
+			static uint64_t chord_since;
+
+			if (now[0] && now[1]) {
+				uint64_t t = mach_absolute_time(), ns;
+
+				if (chord_since == 0) {
+					chord_since = t;
+				}
+				absolutetime_to_nanoseconds(t - chord_since, &ns);
+				if (ns >= 5ull * NSEC_PER_SEC && hakios_board()->blocks.exynos_pmu != 0) {
+					printf("xc5keys: both volume keys held 5 s: restarting\n");
+					delay(100000);
+					*(volatile uint32_t *)(ml_io_map(hakios_board()->blocks.exynos_pmu + 0x3000, 0x1000) + 0xa00) = 2;   /* SWRESET, 0x11863a00 */
+				}
+				now[0] = now[1] = false;
+				now[2] = true;
+			} else {
+				chord_since = 0;
+			}
+		}
 		for (unsigned i = 0; i < 3; i++) {
 			struct key *k = &keys[i];
 
