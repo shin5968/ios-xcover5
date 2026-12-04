@@ -353,8 +353,7 @@ HakiosHIDButtons::key(UInt32 usage, bool down)
 		static unsigned said;
 
 		if (said++ < 16) {
-			IOLog("hakios HID: key 0x%x %s (%u clients)
-", (unsigned)usage, down ? "down" : "up",
+			IOLog("hakios HID: key 0x%x %s (%u clients)\n", (unsigned)usage, down ? "down" : "up",
 			    _clients ? _clients->getCount() : 0);
 		}
 		dispatchEvent(event);
@@ -390,8 +389,7 @@ hakios_hid_buttons_start(void)
 	}
 	made->registerService();
 	gButtons = made;
-	IOLog("hakios HID: the buttons' event service is up
-");
+	IOLog("hakios HID: the buttons' event service is up\n");
 	return 1;
 }
 
