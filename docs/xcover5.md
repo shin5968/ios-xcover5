@@ -345,6 +345,9 @@
 - **boot41 결과**: 커널 HID 서비스에 backboardd 연결(`key 0xe9/0xea down/up (1 clients)`), 그러나 볼륨 표시·잠금 모두 반응 없음.
   옛 트리 ADT에는 `/buttons`(button-names volup/voldown/hold, home-button-type 2, opposed-power-vol-buttons 1)가 있었고 새 mkadt.py엔 없음 → 추가.
   **boot42**(커널 boot41과 같음, ADT만): `build/images/xc5-helio-boot42.tar`.
+- **boot42 결과**: /buttons 추가해도 볼륨·잠금 반응 없음. 커널 HID 이벤트는 backboardd에 가지만 시스템이 무시. SpringBoard 직접 호출 경로에선
+  잠금(`_simulateLockButtonPress`)이 화면을 실제로 끄고 켰음(boot38/39 PMRD). **boot43** = boot42 + `hidbuttons=0`(SpringBoard 경로 +
+  볼륨 전후 % 기록): `build/images/xc5-helio-boot43.tar`. 볼 것: `!hakios: button: volume up by …: A% -> B%`.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
