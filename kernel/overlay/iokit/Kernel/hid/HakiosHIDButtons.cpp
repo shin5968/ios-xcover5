@@ -13,6 +13,7 @@
  */
 #include <IOKit/IOLib.h>
 #include <IOKit/IOService.h>
+#include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IOTimerEventSource.h>
 #include <libkern/c++/OSArray.h>
 #include <pexpert/pexpert.h>
@@ -365,7 +366,7 @@ HakiosHIDButtons::key(UInt32 usage, bool down)
 extern "C" int
 hakios_hid_buttons_start(void)
 {
-	IOService *platform;
+	IOPlatformExpert *platform;
 	HakiosHIDButtons *made;
 
 	if (gButtons != NULL) {
