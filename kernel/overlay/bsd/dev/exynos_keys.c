@@ -28,6 +28,9 @@
 #include "hakios_board.h"
 
 extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+/* iokit/Kernel/hid/HakiosHIDButtons.cpp: the buttons as the kernel's own HID event service (boot-arg hidbuttons=0: not) */
+extern int hakios_hid_buttons_start(void);
+extern int hakios_hid_button(unsigned which, int down);
 
 #define GPA0_DAT        0x004
 #define GPA1_DAT        0x024
@@ -212,6 +215,14 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 	PE_parse_boot_argn("pwrkey_scan", &scan, sizeof(scan));
 	nregs = 64;
 	alive = ml_io_map(hakios_board()->blocks.pinctrl_alive, 0x1000);
+	{
+		uint32_t hid = 1;
+
+		PE_parse_boot_argn("hidbuttons", &hid, sizeof(hid));
+		if (hid && !hakios_hid_buttons_start()) {
+			printf("xc5keys: no HID event service for the buttons: they go to /dev/hakios-touch\n");
+		}
+	}
 	/*
 	 * The PMIC is not read for the power key by default: its bits that moved (INT1 bit 1, STATUS1 bit 0)
 	 * follow the USB charger, not the key (boot33scan without a cable: nothing), and boot39 had a lock
@@ -338,7 +349,10 @@ keys_thread(__unused void *parameter, __unused wait_result_t result)
 
 			if (now[i] == k->seen && now[i] != k->down) {     /* the same twice in a row, or it is a bounce */
 				k->down = now[i];
-				hakios_touch_post(k->down ? HAKIOS_BUTTON_DOWN : HAKIOS_BUTTON_UP, k->button, 0, 0);
+				/* the kernel's HID service when there is one (the system's own buttons), else backboardd's way */
+				if (!hakios_hid_button(k->button, k->down)) {
+					hakios_touch_post(k->down ? HAKIOS_BUTTON_DOWN : HAKIOS_BUTTON_UP, k->button, 0, 0);
+				}
 				presses += k->down;
 				if (log) {
 					printf("xc5keys: %s %s\n", k->name, k->down ? "down" : "up");

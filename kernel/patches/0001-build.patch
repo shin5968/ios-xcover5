@@ -211,7 +211,7 @@ diff --git a/config/Makefile b/config/Makefile
 diff --git a/iokit/conf/files b/iokit/conf/files
 --- a/iokit/conf/files
 +++ b/iokit/conf/files
-@@ -79,6 +79,16 @@ iokit/Kernel/IOSubMemoryDescriptor.cpp			optional iokitcpp
+@@ -79,6 +79,20 @@ iokit/Kernel/IOSubMemoryDescriptor.cpp			optional iokitcpp
  iokit/Kernel/IOGuardPageMemoryDescriptor.cpp		optional iokitcpp
  
  iokit/Kernel/IOPlatformExpert.cpp			optional iokitcpp
@@ -225,6 +225,10 @@ diff --git a/iokit/conf/files b/iokit/conf/files
 +iokit/Kernel/MiniAppleKeyStore.cpp			optional iokitcpp
 +iokit/Kernel/MiniIONetworkStack.cpp			optional iokitcpp
 +iokit/Kernel/MiniFairPlay.cpp			optional iokitcpp
++iokit/Kernel/hid/HakiosHIDButtons.cpp		optional iokitcpp
++iokit/Kernel/hid/IOHIDEvent.cpp			optional iokitcpp
++iokit/Kernel/hid/IOHIDEventServiceQueue.cpp		optional iokitcpp
++iokit/Kernel/hid/IOHIDEventServiceUserClient.cpp	optional iokitcpp
  iokit/Kernel/IOPlatformIO.cpp				optional iokitcpp
  
  iokit/Kernel/IOCPU.cpp					optional iokitcpp

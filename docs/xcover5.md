@@ -321,7 +321,7 @@
 - **boot36 결과(사용자)**: 처음부터 터치 안 됨. 바뀐 건 작은 이미지의 libhakios(-sb).dylib(버튼 알림 코드)뿐. 비교용 **boot36b**
   = 같은 커널·로더, 버튼 변경 전 dylib(CI 47078505400): `build/images/xc5-helio-boot36b.tar`. boot36 재부팅과 함께 비교.
 - **boot36 재부팅 결과(사용자)**: 터치 됨(첫 부팅 실패는 일회성), 볼륨 두 키 5초 재부팅 됨, 볼륨 표시 안 뜸. 로그에 버튼 줄이 없었던 건
-  inject(_sb).c의 say()가 표준 오류로 가서. iOS 16.5 캐시에 `SBVolumeControl increaseVolume/decreaseVolume`, `_simulateLockButtonPress` 있음 확인.
+  inject(_sb).c의 say()가 표준 오류로 가서. 16.5 캐시에 `SBVolumeControl increaseVolume/decreaseVolume`, `_simulateLockButtonPress` 있음 확인.
   **boot37**(CI 47085782979, `keylog` 뺌): 버튼 줄을 커널 로그로(`!input: button N down, posted …`, `!hakios: button: …`).
   `build/images/xc5-helio-boot37.tar`.
 - **boot37 결과(로그)**: backboardd 알림 정상(`!input: button N down, posted …`), 잠금 `lock, a press simulated`, 볼륨은 매번
