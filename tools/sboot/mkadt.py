@@ -201,6 +201,15 @@ def build(board_name, cpus=None, seed=None, ramdisk1=False, mem=None):
     w.end()
     w.begin('options')
     w.end()
+    # The phone's buttons as the system's device tree names them (MobileGestalt and SpringBoard read
+    # IODeviceTree:/buttons): volume up, volume down, the side button; no Home button (type 2). The older
+    # XCover5 tree's tree had this node and its volume and side buttons worked; without it the HID events
+    # arrive (boot41: "key 0xe9 down (1 clients)") and nothing happens.
+    w.begin('buttons')
+    w.prop('button-names', b'volup\0voldown\0hold\0')
+    w.u32('home-button-type', 2)
+    w.u32('opposed-power-vol-buttons', 1)
+    w.end()
     if 'panic_log' in sboot:
         w.begin('pram')
         w.u64('reg', sboot['panic_log'], sboot['panic_log_size'])

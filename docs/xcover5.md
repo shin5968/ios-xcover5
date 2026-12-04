@@ -342,6 +342,9 @@
   버튼 서비스만 `HakiosHIDButtons.cpp`(터치는 userland 그대로). exynos_keys.c가 누름을 이 서비스로(`hidbuttons=0`이면 옛 경로).
   CI 47325171124. `build/images/xc5-helio-boot41.tar`. 로그 `hakios HID: the buttons' event service is up`, `hakios HID: key 0xe9 down (N clients)`.
   터치 펌웨어 위치가 바뀜: `ios-xcover5/research/fw/nt36525_xcover5.bin`(바깥 research/는 정리로 지워짐).
+- **boot41 결과**: 커널 HID 서비스에 backboardd 연결(`key 0xe9/0xea down/up (1 clients)`), 그러나 볼륨 표시·잠금 모두 반응 없음.
+  옛 트리 ADT에는 `/buttons`(button-names volup/voldown/hold, home-button-type 2, opposed-power-vol-buttons 1)가 있었고 새 mkadt.py엔 없음 → 추가.
+  **boot42**(커널 boot41과 같음, ADT만): `build/images/xc5-helio-boot42.tar`.
 ## 다음 행동
 
 - 저장소: 옛 트리와 같은 공개 저장소(shin5968, 옛 트리의 remote `xc5`)의 **브랜치 `xcover5-helio`**(사용자 결정, 2026-11-29). 옛 브랜치 `xcover5`는 그대로.
